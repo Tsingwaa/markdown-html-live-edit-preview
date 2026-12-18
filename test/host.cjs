@@ -70,7 +70,7 @@ exports.run = async () => {
     } else if (name === "test.HTML") {
       await waitFor(
         "HTML edit cycle",
-        () => receipts.length >= 6 || receipts.some((r) => r.error),
+        () => receipts.length >= 8 || receipts.some((r) => r.error),
       );
       assert.equal(receipts.find((r) => r.error)?.error, undefined);
       const { metrics } = first;
@@ -83,13 +83,23 @@ exports.run = async () => {
       assert.equal(metrics.boxes[5][2], 2600);
       for (const r of receipts) {
         assert.ok(r.frame && r.safe);
-        assert.deepEqual(r.metrics, metrics);
+        if (r.mode !== "run") assert.deepEqual(r.metrics, metrics);
         if (r.clicked) assert.deepEqual(r.clicked, metrics);
       }
       assert.deepEqual(
         receipts.map((r) => r.mode),
-        ["preview", "edit", "edit", "edit", "edit", "preview"],
+        [
+          "preview",
+          "edit",
+          "edit",
+          "edit",
+          "edit",
+          "preview",
+          "run",
+          "preview",
+        ],
       );
+      assert.ok(receipts[1].aligned);
       assert.equal(receipts[1].selected, "旧值");
       assert.equal(receipts[1].live, "新值 & <税>");
       assert.equal(receipts[2].label, receipts[1].live);

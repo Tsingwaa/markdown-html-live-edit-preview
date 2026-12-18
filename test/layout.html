@@ -20,6 +20,11 @@ th { position:sticky;top:0; background:white; }
 <tr><td>Cost <strong id="label" data-role="amount">旧值</strong> total</td><td id="digit">123</td></tr>
 <tr><td>after</td><td>400</td></tr><tr><td>last</td><td>500</td></tr></tbody></table></div>
 </section><aside id="other">Unchanged</aside></div>
-<script>document.body.dataset.ran='yes'</script>
+<script>
+document.body.dataset.ran='yes'
+let isolated=false
+try { void parent.document.body } catch { isolated=true }
+parent.postMessage({type:"document",output:"forged",probe:"isolation",isolated,bridge:typeof acquireVsCodeApi},"*")
+</script>
 <div onclick="alert(1)"><iframe srcdoc="bad"></iframe><a href="https://example.invalid/">remote</a></div>
 </body></html>
