@@ -21,10 +21,10 @@ export function activate(ctx){
  const tab=active(),input=tab?.input
  if(!target(input?.uri))return
  const id=key(input.uri,tab.group)
- if(input instanceof v.TabInputCustom&&input.viewType===view){manual.add(id);await reopen(input.uri,'default')}
+ if(input instanceof v.TabInputCustom&&[view,'mainThreadCustomEditors.'+view].includes(input.viewType)){manual.add(id);await reopen(input.uri,'default')}
  else if(input instanceof v.TabInputText){manual.delete(id);await reopen(input.uri,view)}
  }),
- v.window.onDidChangeActiveTextEditor(redirect),
+ v.window.onDidChangeActiveTextEditor(editor=>setTimeout(()=>redirect(editor),100)),
  v.window.tabGroups.onDidChangeTabs(({closed})=>{for(const t of closed)if(t.input instanceof v.TabInputText)manual.delete(key(t.input.uri,t.group))}))
  redirect(v.window.activeTextEditor)
 }

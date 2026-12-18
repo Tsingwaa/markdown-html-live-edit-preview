@@ -7,18 +7,18 @@ async function waitFor(predicate){
  if(predicate(v.window.tabGroups.activeTabGroup.activeTab?.input))return
  await new Promise(r=>setTimeout(r,100))
  }
- throw Error('Expected editor did not become active')
+ const t=v.window.tabGroups.activeTabGroup.activeTab?.input;throw Error('Editor timeout '+JSON.stringify([t?.viewType,t?.uri?.fsPath,t instanceof v.TabInputText,t instanceof v.TabInputCustom]))
 }
 exports.run=async()=>{
  const ext=v.extensions.getExtension('Tsingwaa.mdhtmleditor')
  await ext.activate()
  const dir=fs.mkdtempSync(path.join(__dirname,'../.vscode-test/fixture-'))
  for(const name of ['test.md','test.HTML','test.qMd']){
- const file=path.join(dir,name)
+ console.log("Opening",name);const file=path.join(dir,name)
  fs.writeFileSync(file,'Hello')
  const uri=v.Uri.file(file)
  await v.commands.executeCommand('vscode.open',uri)
- await waitFor(t=>t instanceof v.TabInputCustom&&t.viewType==='mdhtmleditor.preview'&&t.uri.fsPath===file)
+ await waitFor(t=>t instanceof v.TabInputCustom&&t.viewType.endsWith('mdhtmleditor.preview')&&t.uri.fsPath===file)
  await v.commands.executeCommand('mdhtmleditor.toggle')
  await waitFor(t=>t instanceof v.TabInputText&&t.uri.fsPath===file)
  await new Promise(r=>setTimeout(r,400))
