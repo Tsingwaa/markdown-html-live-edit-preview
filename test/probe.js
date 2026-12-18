@@ -138,7 +138,14 @@ window.measurePreview = async function (mode) {
       );
       result.live = node.textContent;
       if (first) input.blur();
-      else escape(input);
+      else
+        input.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: "s",
+            ctrlKey: true,
+            bubbles: true,
+          }),
+        );
     }
     if (result.phase === 3) {
       get("#title").dispatchEvent(

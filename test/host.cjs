@@ -29,6 +29,14 @@ exports.run = async () => {
   const ext = v.extensions.getExtension("Tsingwaa.mdhtmleditor");
   const api = await ext.activate();
   const dir = fs.mkdtempSync(path.join(__dirname, "../.vscode-test/fixture-"));
+  const formatter = v.languages.registerDocumentFormattingEditProvider(
+    { scheme: "file", pattern: "**/*.md" },
+    {
+      provideDocumentFormattingEdits: () => [
+        v.TextEdit.insert(new v.Position(0, 0), "formatted "),
+      ],
+    },
+  );
   const fixture = fs
     .readFileSync(path.join(__dirname, "layout.html"), "utf8")
     .replace(/\r?\n/g, "\r\n");
@@ -64,8 +72,31 @@ exports.run = async () => {
       const doc = await v.workspace.openTextDocument(uri);
       assert.equal(doc.getText(), "# Live Preview 131\n\n$y_i^2$");
       assert.ok(doc.isDirty);
+      const panel = api.panel(uri);
+      let release;
+      const gate = new Promise((resolve) => {
+        release = resolve;
+      });
+      panel.enqueue(() => gate);
+      const pending = panel.save();
+      const otherPath = path.join(dir, "other.txt");
+      fs.writeFileSync(otherPath, "other");
+      const other = await v.workspace.openTextDocument(v.Uri.file(otherPath));
+      const editor = await v.window.showTextDocument(other);
+      await editor.edit((b) => b.insert(new v.Position(0, 0), "dirty "));
+      release();
+      assert.equal(await pending, false);
+      assert.ok(other.isDirty && doc.isDirty);
+      assert.equal(fs.readFileSync(otherPath, "utf8"), "other");
+      await v.commands.executeCommand(
+        "workbench.action.revertAndCloseActiveEditor",
+      );
+      await waitFor("back to original preview", custom);
       await v.commands.executeCommand("mdhtmleditor.save");
-      assert.equal(fs.readFileSync(file, "utf8"), doc.getText());
+      assert.equal(
+        fs.readFileSync(file, "utf8"),
+        "# Live Preview 131\n\n$y_i^2$",
+      );
       assert.equal(doc.isDirty, false);
     } else if (name === "test.HTML") {
       await waitFor(
@@ -109,8 +140,11 @@ exports.run = async () => {
       assert.equal(receipts[3].selected, '<h1 id="title">Layout</h1>');
       assert.equal(receipts[5].number, "456");
       const doc = await v.workspace.openTextDocument(uri);
-      assert.ok(doc.isDirty);
-      await v.commands.executeCommand("mdhtmleditor.save");
+      assert.equal(
+        v.workspace.getConfiguration("editor", uri).get("formatOnSave"),
+        true,
+      );
+      assert.equal(doc.isDirty, false);
       assert.equal(
         fs.readFileSync(file, "utf8"),
         fixture.replace("旧值", "新值 &amp; &lt;税&gt;").replace("123", "456"),
@@ -141,6 +175,8 @@ exports.run = async () => {
   await new Promise((r) => setTimeout(r, 450));
   assert.equal(v.window.activeTextEditor?.document.isDirty, true);
   await editor.document.save();
+  assert.equal(editor.document.getText(), "formatted changedinitial");
+  formatter.dispose();
   await v.commands.executeCommand("workbench.action.closeActiveEditor");
   const forced = v.Uri.file(path.join(dir, "test.md"));
   await v.commands.executeCommand("vscode.openWith", forced, "default");

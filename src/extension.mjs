@@ -188,6 +188,30 @@ function resolve(d, p, root) {
     return v.workspace.applyEdit(change);
   }
   let blocked = false;
+  async function savePreview() {
+    // The built-in command targets the active editor. Recheck after the
+    // queue drains, with no asynchronous work between this guard and save.
+    const tab = active();
+    if (
+      blocked ||
+      disposed ||
+      d.isClosed ||
+      !p.active ||
+      !tab?.isActive ||
+      !tab.group.isActive ||
+      tab.group.viewColumn !== p.viewColumn ||
+      !(tab.input instanceof v.TabInputCustom) ||
+      ![view, "mainThreadCustomEditors." + view].includes(tab.input.viewType) ||
+      tab.input.uri.toString() !== d.uri.toString()
+    )
+      return false;
+    if (!d.isDirty) return true;
+    await v.commands.executeCommand(
+      "workbench.action.files.saveWithoutFormatting",
+    );
+    if (d.isDirty) v.window.showWarningMessage("Document is still unsaved.");
+    return !d.isDirty;
+  }
   // The queue also provides a barrier for save and editor replacement.
   const enqueue = serial((error) => {
     busy = false;
@@ -196,7 +220,8 @@ function resolve(d, p, root) {
     v.window.showErrorMessage(error.message);
   });
   panels.set(p, {
-    save: () => enqueue(() => !blocked && d.save()),
+    save: () => enqueue(savePreview),
+    ...(__TEST__ ? { enqueue } : {}),
     receipts,
     active: (uri) => p.active && uri.toString() === d.uri.toString(),
     flush: () => enqueue(() => !blocked),
@@ -250,8 +275,7 @@ function resolve(d, p, root) {
     let ok = false;
     try {
       ok = await session.apply(m, document, write);
-      if (ok && m.type === "commit" && m.save === true && !(await d.save()))
-        v.window.showWarningMessage("Document is still unsaved.");
+      if (ok && m.type === "commit" && m.save === true) await savePreview();
     } finally {
       busy = false;
     }

@@ -5,7 +5,10 @@ const profile = fs.mkdtempSync(path.resolve(".vscode-test/profile-"));
 fs.mkdirSync(path.join(profile, "User"));
 fs.writeFileSync(
   path.join(profile, "User", "settings.json"),
-  JSON.stringify({ "mdhtmleditor.allowScripts": true }),
+  JSON.stringify({
+    "mdhtmleditor.allowScripts": true,
+    "editor.formatOnSave": true,
+  }),
 );
 runTests({
   extensionDevelopmentPath: require("node:path").resolve(
