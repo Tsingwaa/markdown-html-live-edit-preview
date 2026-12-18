@@ -1,0 +1,97 @@
+name: Publish release
+on:
+  release:
+    types: [published]
+permissions: {}
+concurrency:
+  group: release-${{ github.event.release.id }}
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.event.release.prerelease == false && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Check stable tag and main ancestry
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+          git merge-base --is-ancestor HEAD origin/main
+      - run: npm ci
+      - run: npm test
+      - run: xvfb-run -a npm run test:host
+      - run: |
+          npm exec -- vsce package --no-dependencies --out mdhtmleditor.vsix
+          sha256sum mdhtmleditor.vsix > SHA256SUMS
+      - uses: actions/upload-artifact@v6
+        with:
+          name: release-vsix
+          path: |
+            mdhtmleditor.vsix
+            SHA256SUMS
+          if-no-files-found: error
+  attach:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: release-vsix
+      - run: |
+          sha256sum -c SHA256SUMS
+          gh release upload "$GITHUB_REF_NAME" mdhtmleditor.vsix SHA256SUMS --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+  microsoft:
+    needs: attach
+    if: github.ref_protected && vars.PUBLISH_MARKETPLACE == 'true'
+    environment: marketplace
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v7
+        with:
+          name: release-vsix
+      - run: sha256sum -c SHA256SUMS
+      - run: npm exec -- vsce publish --oidc --packagePath mdhtmleditor.vsix
+  openvsx:
+    needs: attach
+    if: github.ref_protected && vars.PUBLISH_OPENVSX == 'true'
+    environment: openvsx
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v7
+        with:
+          name: release-vsix
+      - run: sha256sum -c SHA256SUMS
+      - run: npm exec -- ovsx publish --trusted-publishing --packagePath mdhtmleditor.vsix

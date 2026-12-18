@@ -1,0 +1,143 @@
+{
+  "name": "mdhtmleditor",
+  "version": "1.3.1",
+  "license": "MIT",
+  "private": true,
+  "dependencies": {
+    "katex": "0.19.1",
+    "markdown-it": "15.1.0",
+    "parse5": "7.3.0"
+  },
+  "devDependencies": {
+    "@vscode/test-electron": "4.0.0",
+    "@vscode/vsce": "4.1.1",
+    "esbuild": "0.28.2",
+    "jsdom": "31.3.0",
+    "ovsx": "1.5.0",
+    "prettier": "3.10.3"
+  },
+  "displayName": "Markdown & HTML Live Edit + Preview",
+  "publisher": "Tsingwaa",
+  "description": "Preview and edit Markdown, LaTeX and HTML in place, offline.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Tsingwaa/markdown-html-live-edit-preview.git"
+  },
+  "engines": {
+    "vscode": "^1.96.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./dist/extension.cjs",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Page scripts are disabled.",
+      "restrictedConfigurations": [
+        "mdhtmleditor.allowScripts"
+      ]
+    }
+  },
+  "contributes": {
+    "customEditors": [
+      {
+        "viewType": "mdhtmleditor.preview",
+        "selector": [
+          {
+            "filenamePattern": "*.[mM][dD]"
+          },
+          {
+            "filenamePattern": "*.[mM][aA][rR][kK][dD][oO][wW][nN]"
+          },
+          {
+            "filenamePattern": "*.[mM][dD][oO][wW][nN]"
+          },
+          {
+            "filenamePattern": "*.[mM][kK][dD]"
+          },
+          {
+            "filenamePattern": "*.[mM][kK][dD][nN]"
+          },
+          {
+            "filenamePattern": "*.[rR][mM][dD]"
+          },
+          {
+            "filenamePattern": "*.[qQ][mM][dD]"
+          },
+          {
+            "filenamePattern": "*.[mM][dD][xX]"
+          },
+          {
+            "filenamePattern": "*.[hH][tT][mM]"
+          },
+          {
+            "filenamePattern": "*.[hH][tT][mM][lL]"
+          }
+        ],
+        "priority": "default",
+        "displayName": "Markdown & HTML Live Edit + Preview"
+      }
+    ],
+    "commands": [
+      {
+        "command": "mdhtmleditor.toggle",
+        "title": "Markdown & HTML: Toggle Source / Preview",
+        "icon": "$(open-preview)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "mdhtmleditor.toggle",
+          "when": "resourceScheme == file && resourceExtname =~ /^\\.(md|markdown|mdown|mkd|mkdn|rmd|qmd|mdx|html?)$/i && !isInDiffEditor && (activeCustomEditorId == mdhtmleditor.preview || activeEditor == workbench.editors.textResourceEditor || activeEditor == workbench.editors.textFileEditor)",
+          "group": "navigation"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "mdhtmleditor.toggle",
+        "key": "ctrl+shift+v",
+        "mac": "cmd+shift+v",
+        "when": "resourceScheme == file && resourceExtname =~ /^\\.(md|markdown|mdown|mkd|mkdn|rmd|qmd|mdx|html?)$/i && !isInDiffEditor && (activeCustomEditorId == mdhtmleditor.preview || activeEditor == workbench.editors.textResourceEditor || activeEditor == workbench.editors.textFileEditor)"
+      },
+      {
+        "command": "mdhtmleditor.toggle",
+        "key": "ctrl+alt+v",
+        "when": "resourceScheme == file && resourceExtname =~ /^\\.(md|markdown|mdown|mkd|mkdn|rmd|qmd|mdx|html?)$/i && !isInDiffEditor && (activeCustomEditorId == mdhtmleditor.preview || activeEditor == workbench.editors.textResourceEditor || activeEditor == workbench.editors.textFileEditor)"
+      },
+      {
+        "command": "mdhtmleditor.save",
+        "key": "ctrl+s",
+        "mac": "cmd+s",
+        "when": "activeCustomEditorId == mdhtmleditor.preview && resourceScheme == file"
+      }
+    ],
+    "configuration": {
+      "properties": {
+        "mdhtmleditor.autoPreview": {
+          "type": "boolean",
+          "default": true,
+          "description": "Reopen clean local text tabs in preview when activated."
+        },
+        "mdhtmleditor.allowScripts": {
+          "type": "boolean",
+          "scope": "application",
+          "default": false,
+          "description": "Allow manually running inline scripts in an isolated preview in trusted workspaces."
+        }
+      },
+      "title": "Markdown & HTML Live Edit + Preview"
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "test:host": "node test/launch.cjs",
+    "package": "npm run build && vsce package --no-dependencies --out mdhtmleditor.vsix"
+  }
+}
