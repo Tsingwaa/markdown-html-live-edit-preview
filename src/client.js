@@ -1,0 +1,86 @@
+(()=>{
+ const api=acquireVsCodeApi(),secret=document.currentScript.dataset.secret
+ const main=document.querySelector('main'),tools=document.querySelector('#tools')
+ let doc,current,pending,queued,timer,seq=0
+ function post(type,data={}){api.postMessage({secret,type,version:doc?.version,...data})}
+ function button(label,action){
+ const b=document.createElement('button');b.textContent=label;b.onclick=action;tools.append(b)
+ }
+ function conflict(){
+ tools.textContent='Document changed. Copy your draft before reloading. '
+ button('Discard draft and reload',()=>post('reload'))
+ current.input.readOnly=true
+ }
+ function commit(save=false){
+ if(!current||pending||current.input.readOnly)return
+ clearTimeout(timer)
+ pending=true
+ current.input.readOnly=true
+ post('commit',{id:current.id,value:current.input.value,save})
+ }
+ function start(target){
+ const id=Number(target.dataset.edit)
+ if(!doc.ranges[id])return
+ const [a,b]=doc.ranges[id]
+ const input=document.createElement('textarea'),draft=document.createElement('div')
+ input.setAttribute('aria-label','Edit original source')
+ input.value=doc.source.slice(a,b)
+ draft.className='draft'
+ current={id,input,draft}
+ const box=document.createElement('div')
+ box.append(input,draft)
+ target.replaceWith(box)
+ function update(){
+ input.style.height='auto';input.style.height=input.scrollHeight+8+'px'
+ clearTimeout(timer);seq++
+ timer=setTimeout(()=>post('draft',{id,value:input.value,seq}),60)
+ }
+ input.oninput=update;update();input.focus({preventScroll:true})
+ }
+ main.addEventListener('click',e=>{
+ const link=e.target.closest('[data-link]')
+ if(link){e.preventDefault();if(!current)post('link',{id:Number(link.dataset.link)});return}
+ if(doc.mode!=='edit'||current?.input===e.target||current?.draft.contains(e.target))return
+ const el=e.target.closest('[data-edit]')
+ if(current){
+ if(el)queued=doc.ranges[Number(el.dataset.edit)]?.[0]
+ commit()
+ }else if(el)start(el)
+ })
+ document.addEventListener('keydown',e=>{
+ if(!current||e.isComposing)return
+ const save=(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='s'
+ if(e.key==='Escape'||save){e.preventDefault();commit(save)}
+ })
+ window.addEventListener('message',e=>{
+ const m=e.data
+ if(e.source&&e.source!==window||!m||m.secret!==secret)return
+ if(m.type==='draft'){
+ if(current&&m.seq===seq)current.draft.innerHTML=m.output
+ return
+ }
+ if(m.type!=='document')return
+ if(current&&!m.ack)return conflict()
+ if(current&&queued!=null&&queued>=doc.ranges[current.id][1])queued+=m.source.length-doc.source.length
+ current=null;pending=false;doc=m
+ tools.replaceChildren()
+ if(m.isHtml){
+ button(m.mode==='edit'?'Preview':'✎ Edit',()=>current?commit():post('mode',{mode:m.mode==='edit'?'preview':'edit'}))
+ if(m.allowed&&m.mode!=='edit')button(m.mode==='run'?'Stop scripts':'Run inline scripts',()=>post('mode',{mode:m.mode==='run'?'preview':'run'}))
+ }
+ if(m.mode==='edit'){
+ main.innerHTML=m.output
+ if(queued!=null){
+ const id=m.ranges.findIndex(r=>r[0]===queued)
+ const el=main.querySelector('[data-edit="'+id+'"]')
+ if(el)start(el)
+ }
+ }else{
+ const frame=document.createElement('iframe')
+ frame.setAttribute('sandbox',m.mode==='run'?'allow-scripts':'')
+ frame.srcdoc=m.output;main.replaceChildren(frame)
+ }
+ queued=null
+ })
+ post('ready')
+})()

@@ -1,4 +1,4 @@
-export const target = uri => uri?.scheme==='file' && /\.(?:md|markdown|html?)$/i.test(uri.path)
+export const target = uri => uri?.scheme==='file' && /\.(?:md|markdown|mdown|mkd|mkdn|rmd|qmd|mdx|html?)$/i.test(uri.path)
 export function canRedirect({uri,enabled,dirty,active,text,manual}){
  return enabled && target(uri) && !dirty && active && text && !manual
 }

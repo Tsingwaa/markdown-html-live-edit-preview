@@ -48,19 +48,38 @@
         "viewType": "mdhtmleditor.preview",
         "selector": [
           {
-            "filenamePattern": "*.md"
+            "filenamePattern": "*.[mM][dD]"
           },
           {
-            "filenamePattern": "*.markdown"
+            "filenamePattern": "*.[mM][aA][rR][kK][dD][oO][wW][nN]"
           },
           {
-            "filenamePattern": "*.html"
+            "filenamePattern": "*.[mM][dD][oO][wW][nN]"
           },
           {
-            "filenamePattern": "*.htm"
+            "filenamePattern": "*.[mM][kK][dD]"
+          },
+          {
+            "filenamePattern": "*.[mM][kK][dD][nN]"
+          },
+          {
+            "filenamePattern": "*.[rR][mM][dD]"
+          },
+          {
+            "filenamePattern": "*.[qQ][mM][dD]"
+          },
+          {
+            "filenamePattern": "*.[mM][dD][xX]"
+          },
+          {
+            "filenamePattern": "*.[hH][tT][mM]"
+          },
+          {
+            "filenamePattern": "*.[hH][tT][mM][lL]"
           }
         ],
-        "priority": "default"
+        "priority": "default",
+        "displayName": "Markdown & HTML Live Edit + Preview"
       }
     ],
     "commands": [
@@ -74,7 +93,7 @@
       "editor/title": [
         {
           "command": "mdhtmleditor.toggle",
-          "when": "resourceScheme == file && resourceExtname =~ /^\\.(md|markdown|html?)$/i && !isInDiffEditor && (activeCustomEditorId == mdhtmleditor.preview || activeEditor == workbench.editors.textResourceEditor || activeEditor == workbench.editors.textFileEditor)",
+          "when": "resourceScheme == file && resourceExtname =~ /^\\.(md|markdown|mdown|mkd|mkdn|rmd|qmd|mdx|html?)$/i && !isInDiffEditor && (activeCustomEditorId == mdhtmleditor.preview || activeEditor == workbench.editors.textResourceEditor || activeEditor == workbench.editors.textFileEditor)",
           "group": "navigation"
         }
       ]
@@ -84,19 +103,19 @@
         "command": "mdhtmleditor.toggle",
         "key": "ctrl+shift+v",
         "mac": "cmd+shift+v",
-        "when": "resourceScheme == file && resourceExtname =~ /^\\.(md|markdown|html?)$/i && !isInDiffEditor && (activeCustomEditorId == mdhtmleditor.preview || activeEditor == workbench.editors.textResourceEditor || activeEditor == workbench.editors.textFileEditor)"
+        "when": "resourceScheme == file && resourceExtname =~ /^\\.(md|markdown|mdown|mkd|mkdn|rmd|qmd|mdx|html?)$/i && !isInDiffEditor && (activeCustomEditorId == mdhtmleditor.preview || activeEditor == workbench.editors.textResourceEditor || activeEditor == workbench.editors.textFileEditor)"
       },
       {
         "command": "mdhtmleditor.toggle",
         "key": "ctrl+alt+v",
-        "when": "resourceScheme == file && resourceExtname =~ /^\\.(md|markdown|html?)$/i && !isInDiffEditor && (activeCustomEditorId == mdhtmleditor.preview || activeEditor == workbench.editors.textResourceEditor || activeEditor == workbench.editors.textFileEditor)"
+        "when": "resourceScheme == file && resourceExtname =~ /^\\.(md|markdown|mdown|mkd|mkdn|rmd|qmd|mdx|html?)$/i && !isInDiffEditor && (activeCustomEditorId == mdhtmleditor.preview || activeEditor == workbench.editors.textResourceEditor || activeEditor == workbench.editors.textFileEditor)"
       }
     ],
     "configuration": {
       "properties": {
         "mdhtmleditor.autoPreview": {
           "type": "boolean",
-          "default": false,
+          "default": true,
           "description": "Reopen clean local text tabs in preview when activated."
         },
         "mdhtmleditor.allowScripts": {
@@ -105,7 +124,8 @@
           "default": false,
           "description": "Allow manually running inline scripts in an isolated preview in trusted workspaces."
         }
-      }
+      },
+      "title": "Markdown & HTML Live Edit + Preview"
     }
   },
   "scripts": {
