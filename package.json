@@ -139,5 +139,10 @@
     "test": "npm run build && node --test test/*.test.mjs",
     "test:host": "node test/launch.cjs",
     "package": "npm run build && vsce package --no-dependencies --out mdhtmleditor.vsix"
+  },
+  "overrides": {
+    "@vscode/vsce@4.1.1": {
+      "minimatch": "11.0.17"
+    }
   }
 }
