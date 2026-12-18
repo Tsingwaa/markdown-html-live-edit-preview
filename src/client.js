@@ -1,7 +1,7 @@
 (()=>{
  const api=acquireVsCodeApi(),secret=document.currentScript.dataset.secret
  const main=document.querySelector('main'),tools=document.querySelector('#tools')
- let doc,current,pending,queued,timer,seq=0
+ let doc,current,pending,queued,seq=0
  function post(type,data={}){api.postMessage({secret,type,version:doc?.version,...data})}
  function button(label,action){
  const b=document.createElement('button');b.textContent=label;b.onclick=action;tools.append(b)
@@ -13,7 +13,7 @@
  }
  function commit(save=false){
  if(!current||pending||current.input.readOnly)return
- clearTimeout(timer)
+ 
  pending=true
  current.input.readOnly=true
  post('commit',{id:current.id,value:current.input.value,save})
@@ -27,15 +27,23 @@
  input.value=doc.source.slice(a,b)
  draft.className='draft'
  current={id,input,draft}
- const box=document.createElement('div')
+ const inline=target.classList.contains('formula')&&!target.querySelector('.katex-display')&&!input.value.includes('\n')
+ const box=document.createElement(inline?'span':'div')
+ if(inline){box.className='inline';input.rows=1;input.wrap='off'}
  box.append(input,draft)
  target.replaceWith(box)
+ draft.innerHTML=target.innerHTML
  function update(){
+ if(inline)input.style.width=Math.max(5,Array.from(input.value).reduce((w,c)=>w+(c.charCodeAt(0)>255?2:1),3))+'ch'
+ 
  input.style.height='auto';input.style.height=input.scrollHeight+8+'px'
- clearTimeout(timer);seq++
- timer=setTimeout(()=>post('draft',{id,value:input.value,seq}),60)
+  
  }
- input.oninput=update;update();input.focus({preventScroll:true})
+ input.oninput=()=>{
+ update()
+ post('input',{id,value:input.value,seq:++seq})
+ }
+ update();input.focus({preventScroll:true})
  }
  main.addEventListener('click',e=>{
  const link=e.target.closest('[data-link]')

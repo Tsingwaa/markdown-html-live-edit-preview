@@ -1,9 +1,11 @@
 import * as v from 'vscode'
 import {randomBytes} from 'node:crypto'
 import {dirname} from 'node:path'
-import {canRedirect,relative,replace,target} from './core.mjs'
+import {canRedirect,relative,target} from './core.mjs'
 import {markdown} from './markdown.mjs'
 import {html} from './html.mjs'
+import {editingSession,serial} from './session.mjs'
+const panels=new Map()
 const view='mdhtmleditor.preview'
 const config=()=>v.workspace.getConfiguration('mdhtmleditor')
 const active=()=>v.window.tabGroups.activeTabGroup.activeTab
@@ -26,7 +28,10 @@ export function activate(ctx){
  const tab=active(),input=tab?.input
  if(!target(input?.uri))return
  const id=key(input.uri,tab.group)
- if(input instanceof v.TabInputCustom&&[view,'mainThreadCustomEditors.'+view].includes(input.viewType)){manual.add(id);await reopen(input.uri,'default')}
+ if(input instanceof v.TabInputCustom&&[view,'mainThreadCustomEditors.'+view].includes(input.viewType)){const panel=[...panels.values()].find(entry=>entry.active(input.uri))
+ if(panel&&!await panel.flush())return
+ if(active()!==tab)return
+ manual.add(id);await reopen(input.uri,'default')}
  else if(input instanceof v.TabInputText){manual.delete(id);await reopen(input.uri,view)}
  }),
  v.window.onDidChangeActiveTextEditor(editor=>setTimeout(()=>redirect(editor),100)),
@@ -59,39 +64,59 @@ function resolve(d,p,root){
  const source=d.getText(),version=d.version,ranges=[],links=[]
  if(mode==='run'&&!allowed())mode='preview'
  const output=render(source,ranges,links)
- snapshot={source,version,ranges,links}
+ snapshot={source,version,ranges,links,session:editingSession(source,version,ranges)}
  send({type:'document',source,version,ranges,output,mode,isHtml,allowed:allowed(),ack})
  }
+ const document={
+ get version(){return d.version},
+ get eol(){return d.eol===v.EndOfLine.CRLF?'\r\n':'\n'},
+ get isClosed(){return d.isClosed},
+ getText:()=>d.getText()
+ }
+ function write({start,end,text}){
+ const change=new v.WorkspaceEdit()
+ change.replace(d.uri,new v.Range(d.positionAt(start),d.positionAt(end)),text)
+ return v.workspace.applyEdit(change)
+ }
+ let blocked=false
+ const enqueue=serial(error=>{
+ busy=false;blocked=true;refresh()
+ v.window.showErrorMessage(error.message)
+ })
+ panels.set(p,{active:uri=>p.active&&uri.toString()===d.uri.toString(),flush:()=>enqueue(()=>!blocked)})
  async function receive(m){
- if(!m||m.secret!==secret||disposed||busy)return
  if(m.type==='ready')return refresh()
- if(!snapshot||!p.active)return
- if(m.type==='reload')return refresh(true)
+ if(!snapshot)return
+ if(m.type==='reload'){blocked=false;return refresh(true)}
  if(m.type==='mode'&&isHtml&&(['edit','preview'].includes(m.mode)||m.mode==='run'&&allowed())){
  mode=m.mode;return refresh()
  }
- const {version,source,ranges,links}=snapshot
- if(m.version!==version||version!==d.version||d.isClosed)return refresh()
- if(m.type==='link'&&Number.isSafeInteger(m.id)&&links[m.id]){
+ const {version,links,session}=snapshot
+ if(m.version!==version)return refresh()
+ if(m.type==='link'&&Number.isSafeInteger(m.id)&&links[m.id]&&d.version===version){
  const uri=v.Uri.joinPath(dir,links[m.id])
  return v.window.showTextDocument(await v.workspace.openTextDocument(uri))
  }
- if(mode!=='edit')return
- const edit=replace(source,version,ranges,m,d.eol===v.EndOfLine.CRLF?'\r\n':'\n')
- if(!edit)return
- if(m.type==='draft')return send({type:'draft',seq:m.seq,output:render(edit.text,[],[])})
- if(m.type!=='commit')return
- const change=new v.WorkspaceEdit()
- change.replace(d.uri,new v.Range(d.positionAt(edit.start),d.positionAt(edit.end)),edit.text)
+ if(mode!=='edit'||!['input','commit'].includes(m.type))return
  busy=true
  let ok=false
  try{
- ok=source.slice(edit.start,edit.end)===edit.text||await v.workspace.applyEdit(change)
- if(ok&&m.save)await d.save()
- }finally{busy=false;refresh(ok)}
+ ok=await session.apply(m,document,write)
+ if(ok&&m.type==='commit'&&m.save===true&&!await d.save())v.window.showWarningMessage('Document is still unsaved.')
+ }finally{busy=false}
+ if(!ok){blocked=true;return refresh()}
+ if(m.type==='commit')return refresh(true)
+ send({type:'draft',seq:m.seq,output:render(m.value,[],[])})
  }
- const listeners=[w.onDidReceiveMessage(m=>receive(m).catch(e=>v.window.showErrorMessage(e.message))),v.workspace.onDidChangeTextDocument(e=>{if(e.document===d&&e.contentChanges.length)refresh()}),v.workspace.onDidChangeConfiguration(e=>{if(e.affectsConfiguration('mdhtmleditor.allowScripts'))refresh()})]
- p.onDidDispose(()=>{disposed=true;listeners.forEach(l=>l.dispose())})
+ const listeners=[w.onDidReceiveMessage(m=>{
+ if(m?.secret===secret&&!disposed&&(m.type==='ready'||p.active))enqueue(()=>receive(m))
+ }),v.workspace.onDidChangeTextDocument(e=>{
+ if(e.document===d&&e.contentChanges.length&&!busy){
+ if(mode==='run')mode='preview'
+ refresh()
+ }
+ }),v.workspace.onDidChangeConfiguration(e=>{if(e.affectsConfiguration('mdhtmleditor.allowScripts'))refresh()})]
+ p.onDidDispose(()=>{disposed=true;panels.delete(p);listeners.forEach(l=>l.dispose())})
  w.html=`<!doctype html><html><head>
  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}'; style-src ${w.cspSource} 'unsafe-inline'; img-src ${w.cspSource}; font-src ${w.cspSource}; frame-src 'self'; base-uri 'none'; form-action 'none'">
  <link rel="stylesheet" href="${asset('katex.min.css')}"><link rel="stylesheet" href="${asset('editor.css')}"></head>

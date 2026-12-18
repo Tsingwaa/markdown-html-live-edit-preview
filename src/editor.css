@@ -14,3 +14,6 @@ td,th{border:1px solid var(--vscode-panel-border)}
 textarea{width:100%;box-sizing:border-box;min-height:3rem;resize:vertical;color:inherit;font-size:15px;line-height:1.5;border:1px solid var(--vscode-focusBorder);padding:8px}
 .draft{border-left:2px solid var(--vscode-focusBorder);padding-left:12px}
 .error{color:var(--vscode-errorForeground)}
+.inline{display:inline-block;position:relative;vertical-align:middle;max-width:100%}
+.inline textarea{display:block;min-height:0;max-width:100%;resize:none;padding:2px 5px;overflow:hidden}
+.inline .draft{position:absolute;top:100%;z-index:2;background:var(--vscode-editor-background);padding:4px 8px;white-space:nowrap}
