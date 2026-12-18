@@ -192,6 +192,7 @@ function resolve(d, p, root) {
     // The built-in command targets the active editor. Recheck after the
     // queue drains, with no asynchronous work between this guard and save.
     const tab = active();
+    if(__TEST__) console.log("preview save guard",blocked,disposed,d.isClosed,p.active,tab?.isActive,tab?.group.isActive,tab?.group.viewColumn,p.viewColumn,tab?.input?.viewType);
     if (
       blocked ||
       disposed ||

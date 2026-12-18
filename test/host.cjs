@@ -91,8 +91,9 @@ exports.run = async () => {
       await v.commands.executeCommand(
         "workbench.action.revertAndCloseActiveEditor",
       );
-      await waitFor("back to original preview", custom);
-      await v.commands.executeCommand("mdhtmleditor.save");
+      await waitFor("back to original preview", t=>custom(t)&&api.panel(uri)?.active(uri));
+      console.log("save result",await v.commands.executeCommand("mdhtmleditor.save"));
+      await waitFor("Markdown written to disk",()=>!doc.isDirty);
       assert.equal(
         fs.readFileSync(file, "utf8"),
         "# Live Preview 131\n\n$y_i^2$",
