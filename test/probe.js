@@ -13,6 +13,30 @@ const settle = () =>
   new Promise((resolve) =>
     requestAnimationFrame(() => requestAnimationFrame(resolve)),
   );
+// A background Electron window can have an active input without delivering
+// a blur event. Keep the normal synchronous blur path authoritative.
+function blurForProbe(input) {
+  const focused = document.hasFocus();
+  let count = 0;
+  const record = () => count++;
+  input.addEventListener("blur", record);
+  try {
+    input.blur();
+    const native = count > 0;
+    if (!native && !focused && !document.hasFocus()) {
+      input.dispatchEvent(new FocusEvent("blur", { composed: true }));
+    }
+    if (count !== 1) {
+      throw new Error(
+        `Expected one blur event, received ${count} (focused=${focused})`,
+      );
+    }
+    return { focused, native };
+  } finally {
+    input.removeEventListener("blur", record);
+  }
+}
+
 window.measurePreview = async function (mode) {
   await settle();
   const main = document.querySelector("main");
@@ -146,7 +170,7 @@ window.measurePreview = async function (mode) {
         new InputEvent("input", { bubbles: true, isComposing: first }),
       );
       result.live = node.textContent;
-      if (first) input.blur();
+      if (first) result.blur = blurForProbe(input);
       else
         input.dispatchEvent(
           new KeyboardEvent("keydown", {
