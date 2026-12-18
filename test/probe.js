@@ -1,5 +1,6 @@
 // Injected only by the official extension test host. No privileged API access.
-window.measurePreview = async function () {
+let phase = 0;
+window.measurePreview = async function (mode) {
   await new Promise((resolve) =>
     requestAnimationFrame(() => requestAnimationFrame(resolve)),
   );
@@ -18,7 +19,77 @@ window.measurePreview = async function () {
     math: visible(glyph),
   };
   if (frame) {
-    document.querySelector("#tools button").click();
+    const d = frame.contentDocument;
+    const get = (s) => d.querySelector(s);
+    const view = frame.contentWindow;
+    const box = (node) => {
+      const { x, y, width, height } = node.getBoundingClientRect();
+      return [x, y, width, height];
+    };
+    const scroll = get("#scroll");
+    if (!phase) {
+      view.scrollTo(0, 52);
+      scroll.scrollTo(8, 24);
+    }
+    const measure = () => ({
+      boxes: [
+        "body",
+        "header",
+        "#layout",
+        ".bar",
+        "#scroll",
+        "table",
+        "th",
+        "td",
+        "#other",
+      ].map((s) => box(get(s))),
+      font: view.getComputedStyle(get("#label")).fontSize,
+      color: view.getComputedStyle(get("#label")).color,
+      grid: view.getComputedStyle(get("#layout")).display,
+      flex: view.getComputedStyle(get(".bar")).display,
+      sticky: view.getComputedStyle(get("th")).position,
+      scroll: [view.scrollY, scroll.scrollLeft, scroll.scrollTop],
+    });
+    result.phase = phase++;
+    result.mode = mode;
+    result.metrics = measure();
+    result.safe =
+      frame.getAttribute("sandbox") === "allow-same-origin" &&
+      !get("iframe,script,[onclick],[data-ran],a[href^=https]") &&
+      !get("[data-secret]");
+    result.label = get("#label").textContent;
+    result.number = get("#digit").textContent;
+    const toggle = () => document.querySelector("#tools button").click();
+    const escape = (input) =>
+      input.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+      );
+    if (result.phase === 0 || result.phase === 4) toggle();
+    if (result.phase === 1 || result.phase === 2) {
+      const first = result.phase === 1;
+      const node = get(first ? "#label" : "#digit");
+      node.click();
+      const input = main.querySelector("input.text-edit");
+      result.selected = input.value;
+      result.clicked = measure();
+      result.sameNode = node.isConnected;
+      input.value = first ? "新值 & <税>" : "456";
+      input.dispatchEvent(
+        new InputEvent("input", { bubbles: true, isComposing: first }),
+      );
+      result.live = node.textContent;
+      if (first) input.blur();
+      else escape(input);
+    }
+    if (result.phase === 3) {
+      get("#title").dispatchEvent(
+        new view.MouseEvent("click", { bubbles: true, altKey: true }),
+      );
+      const input = main.querySelector("textarea.source-edit");
+      result.selected = input.value;
+      result.clicked = measure();
+      escape(input);
+    }
   }
   if (glyph) {
     const faces = await document.fonts.load("italic 16px KaTeX_Math", "x");

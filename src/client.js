@@ -1,3 +1,4 @@
+import { htmlPage, textHit } from "./page.mjs";
 (() => {
   const api = acquireVsCodeApi(),
     secret = document.currentScript.dataset.secret;
@@ -32,6 +33,47 @@
     pending = true;
     current.input.readOnly = true;
     post("commit", { id: current.id, value: current.input.value, save });
+  }
+  const page = htmlPage(
+    main,
+    (el, caret, source) => {
+      if (pending || doc.mode !== "edit") return;
+      const parent = Number(el.dataset.mdhtmlId);
+      const id =
+        (!source ? textHit(el, caret, doc.texts) : undefined) ?? parent;
+      if (!doc.ranges[id]) return;
+      if (current) {
+        queued = { offset: doc.ranges[id][0], text: !!doc.texts[id] };
+        commit();
+      } else startHtml(el, id);
+    },
+    (id) => {
+      if (!current) post("link", { id });
+    },
+  );
+
+  function startHtml(el, id) {
+    const text = doc.texts[id];
+    const value = text
+      ? text.value.slice(text.from, text.to)
+      : doc.source.slice(...doc.ranges[id]);
+    const input = page.edit(id, el, text, value);
+    current = { id, input };
+    input.oninput = () => post("input", { id, value: input.value, seq: ++seq });
+    input.onblur = () =>
+      setTimeout(() => {
+        if (current?.input === input) commit();
+      }, 0);
+  }
+  function resumeHtml() {
+    if (queued) {
+      const id = doc.ranges.findIndex(
+        ([a], i) => a === queued.offset && !!doc.texts[i] === queued.text,
+      );
+      const el = page.find(doc.texts[id]?.parent ?? id);
+      queued = null;
+      if (el) startHtml(el, id);
+    }
   }
   function start(target) {
     const id = Number(target.dataset.edit);
@@ -78,6 +120,7 @@
     input.focus({ preventScroll: true });
   }
   main.addEventListener("click", (e) => {
+    if (doc?.isHtml) return;
     const link = e.target.closest("[data-link]");
     if (link) {
       e.preventDefault();
@@ -115,14 +158,18 @@
     // VS Code can deliver the event through an outer frame. Authenticate
     // the panel instead of assuming that the event came from this window.
     if (!secret || !m || m.secret !== secret) return;
-    const page = main.querySelector("iframe");
-    if (page && e.source === page.contentWindow) return;
+    const childFrame = main.querySelector("iframe");
+    if (childFrame && e.source === childFrame.contentWindow) return;
     if (m.type === "draft") {
-      if (current && m.seq === seq) current.draft.innerHTML = m.output;
+      if (current && !pending && m.seq === seq) {
+        if (doc.isHtml) page.show({ ...m, mode: "edit" });
+        else current.draft.innerHTML = m.output;
+      }
       return;
     }
     if (m.type !== "document") return;
     if (current && !m.ack) return conflict();
+    if (m.isHtml) page.close();
     if (nextMode && m.ack) {
       current = null;
       pending = false;
@@ -148,6 +195,13 @@
           post("mode", { mode: m.mode === "run" ? "preview" : "run" }),
         );
     }
+    if (m.isHtml) {
+      page.show(m, () => {
+        resumeHtml();
+        if (__TEST__) report(m);
+      });
+      return;
+    }
     if (m.mode === "edit") {
       main.innerHTML = m.output;
       if (queued != null) {
@@ -158,23 +212,20 @@
         );
         if (el) start(el);
       }
-    } else {
-      const frame = document.createElement("iframe");
-      frame.setAttribute("sandbox", m.mode === "run" ? "allow-scripts" : "");
-      frame.srcdoc = m.output;
-      main.replaceChildren(frame);
     }
     queued = null;
-    if (m.verify) {
-      window.measurePreview().then(
-        (result) => post("rendered", { result, version: m.version }),
-        (error) =>
-          post("rendered", {
-            result: { error: String(error) },
-            version: m.version,
-          }),
-      );
-    }
+    if (__TEST__) report(m);
   });
+  function report(m) {
+    if (!__TEST__) return;
+    window.measurePreview(m.mode).then(
+      (result) => post("rendered", { result, version: m.version }),
+      (error) =>
+        post("rendered", {
+          result: { error: String(error) },
+          version: m.version,
+        }),
+    );
+  }
   post("ready");
 })();

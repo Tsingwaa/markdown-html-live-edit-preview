@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import { readFileSync } from "node:fs";
-const code = readFileSync("src/client.js", "utf8");
+const code = readFileSync("dist/client.js", "utf8");
 function setup() {
   const messages = [];
   const { window } = new JSDOM(
@@ -91,10 +91,13 @@ test("untrusted messages are ignored, external changes keep unsaved text availab
   assert.match(document.querySelector("nav").textContent, /changed/);
   window.close();
 });
-test("HTML starts sandboxed and never grants same-origin access", () => {
+test("only the static sandbox allows parent DOM access", () => {
   const { document, window, send } = setup();
   send({ isHtml: true, mode: "preview" });
-  assert.equal(document.querySelector("iframe").getAttribute("sandbox"), "");
+  assert.equal(
+    document.querySelector("iframe").getAttribute("sandbox"),
+    "allow-same-origin",
+  );
   send({ isHtml: true, mode: "run", allowed: true });
   assert.equal(
     document.querySelector("iframe").getAttribute("sandbox"),

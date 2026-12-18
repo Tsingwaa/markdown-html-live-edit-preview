@@ -1,6 +1,8 @@
 const { runTests } = require("@vscode/test-electron");
 runTests({
-  extensionDevelopmentPath: process.cwd(),
+  extensionDevelopmentPath: require("node:path").resolve(
+    ".vscode-test/extension",
+  ),
   extensionTestsPath: require.resolve("./host.cjs"),
   launchArgs: [
     "--disable-extensions",

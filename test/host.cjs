@@ -29,6 +29,9 @@ exports.run = async () => {
   const ext = v.extensions.getExtension("Tsingwaa.mdhtmleditor");
   const api = await ext.activate();
   const dir = fs.mkdtempSync(path.join(__dirname, "../.vscode-test/fixture-"));
+  const fixture = fs
+    .readFileSync(path.join(__dirname, "layout.html"), "utf8")
+    .replace(/\r?\n/g, "\r\n");
   for (const name of ["test.md", "test.HTML", "test.qMd"]) {
     const file = path.join(dir, name);
     fs.writeFileSync(
@@ -36,7 +39,7 @@ exports.run = async () => {
       name === "test.md"
         ? "# Live Preview 131\n\n$x_i^2$"
         : name === "test.HTML"
-          ? "<h1>HTML preview</h1>"
+          ? fixture
           : "Hello",
     );
     const uri = v.Uri.file(file);
@@ -65,9 +68,41 @@ exports.run = async () => {
       assert.equal(fs.readFileSync(file, "utf8"), doc.getText());
       assert.equal(doc.isDirty, false);
     } else if (name === "test.HTML") {
-      assert.ok(first.frame);
-      await waitFor("HTML pencil view", () =>
-        receipts.some((r) => r.heading === "HTML preview"),
+      await waitFor(
+        "HTML edit cycle",
+        () => receipts.length >= 6 || receipts.some((r) => r.error),
+      );
+      assert.equal(receipts.find((r) => r.error)?.error, undefined);
+      const { metrics } = first;
+      assert.equal(metrics.font, "19px");
+      assert.equal(metrics.color, "rgb(22, 54, 108)");
+      assert.equal(metrics.grid, "grid");
+      assert.equal(metrics.flex, "flex");
+      assert.equal(metrics.sticky, "sticky");
+      assert.deepEqual(metrics.scroll, [52, 8, 24]);
+      assert.equal(metrics.boxes[5][2], 2600);
+      for (const r of receipts) {
+        assert.ok(r.frame && r.safe);
+        assert.deepEqual(r.metrics, metrics);
+        if (r.clicked) assert.deepEqual(r.clicked, metrics);
+      }
+      assert.deepEqual(
+        receipts.map((r) => r.mode),
+        ["preview", "edit", "edit", "edit", "edit", "preview"],
+      );
+      assert.equal(receipts[1].selected, "旧值");
+      assert.equal(receipts[1].live, "新值 & <税>");
+      assert.equal(receipts[2].label, receipts[1].live);
+      assert.equal(receipts[2].selected, "123");
+      assert.ok(receipts[1].sameNode && receipts[2].sameNode);
+      assert.equal(receipts[3].selected, '<h1 id="title">Layout</h1>');
+      assert.equal(receipts[5].number, "456");
+      const doc = await v.workspace.openTextDocument(uri);
+      assert.ok(doc.isDirty);
+      await v.commands.executeCommand("mdhtmleditor.save");
+      assert.equal(
+        fs.readFileSync(file, "utf8"),
+        fixture.replace("旧值", "新值 &amp; &lt;税&gt;").replace("123", "456"),
       );
     } else assert.equal(first.text, "Hello");
     await v.commands.executeCommand("mdhtmleditor.toggle");
