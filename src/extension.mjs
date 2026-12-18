@@ -118,6 +118,7 @@ function resolve(d, p, root) {
     : require("./markdown.cjs");
   let mode = isHtml ? "preview" : "edit",
     snapshot,
+    draftTimer,
     accepted,
     ready = false,
     busy = false,
@@ -142,6 +143,7 @@ function resolve(d, p, root) {
     );
   }
   function refresh(ack = false) {
+    clearTimeout(draftTimer);
     if (disposed || busy || !ready) return;
     const source = d.getText(),
       version = d.version,
@@ -212,9 +214,14 @@ function resolve(d, p, root) {
     )
       return false;
     if (!d.isDirty) return true;
-    await v.commands.executeCommand(
-      "workbench.action.files.saveWithoutFormatting",
-    );
+    try {
+      await v.commands.executeCommand(
+        "workbench.action.files.saveWithoutFormatting",
+      );
+    } catch (error) {
+      v.window.showErrorMessage("Could not save preview: " + error.message);
+      return false;
+    }
     if (d.isDirty) v.window.showWarningMessage("Document is still unsaved.");
     return !d.isDirty;
   }
@@ -253,6 +260,7 @@ function resolve(d, p, root) {
       blocked = false;
       return refresh(true);
     }
+    if (blocked) return;
     if (
       m.type === "mode" &&
       isHtml &&
@@ -301,15 +309,42 @@ function resolve(d, p, root) {
     accepted = m.ticket;
     if (m.type === "commit") return refresh(true);
     send({ type: "applied", accepted });
+    // Direct HTML text edits already update their text node in place.
     if (text) return;
-    const output = render(isHtml ? d.getText() : m.value, [], [], {});
-    send({ type: "draft", seq: m.seq, output });
+    if (isHtml) {
+      // Only explicit element source edits need a fresh page preview.
+      // Coalesce rendering without delaying the underlying document writes.
+      clearTimeout(draftTimer);
+      const versionAfterEdit = d.version;
+      draftTimer = setTimeout(
+        () =>
+          enqueue(() => {
+            if (
+              !ready ||
+              disposed ||
+              !p.visible ||
+              snapshot?.session !== session ||
+              d.version !== versionAfterEdit
+            )
+              return;
+            send({
+              type: "draft",
+              seq: m.seq,
+              output: render(d.getText(), [], [], {}),
+            });
+          }),
+        120,
+      );
+      return;
+    }
+    send({ type: "draft", seq: m.seq, output: render(m.value, [], [], {}) });
   }
   const listeners = [
     p.onDidChangeViewState(() => {
       if (!p.visible)
         enqueue(() => {
           if (p.visible) return;
+          clearTimeout(draftTimer);
           ready = false;
           snapshot = undefined;
           if (mode === "run") mode = "preview";
@@ -330,6 +365,7 @@ function resolve(d, p, root) {
     }),
   ];
   p.onDidDispose(() => {
+    clearTimeout(draftTimer);
     disposed = true;
     panels.delete(p);
     listeners.forEach((l) => l.dispose());

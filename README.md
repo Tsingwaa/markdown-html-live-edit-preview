@@ -13,6 +13,10 @@ Use the editor toolbar, **Cmd/Ctrl+Shift+V** or **Ctrl+Alt+V** to switch between
 
 Click a heading, paragraph, list item, table, code block or individual equation. Each input updates the underlying text document. **Esc** or selecting a different block ends editing. **Cmd/Ctrl+S** saves. If another editor changes the document, copy any draft you need before reloading. The extension uses source offsets and document versions. Rendered HTML never becomes the saved source.
 
+**Cmd/Ctrl+S** in preview uses VS Code’s Save without Formatting command after queued edits finish. Switching tabs before the save runs leaves the original document dirty. Source editor saves and Auto Save follow your existing settings.
+
+Hidden previews release their Webview and rendering snapshot. Returning rebuilds the static view from the IDE document and restores scroll position. Inline scripts must be started again. If an edit could not be confirmed, copy the read-only draft before reloading. The extension never replays it over a newer version.
+
 Math supports `$…$`, `$$…$$`, `\(…\)`, `\[…\]` and fenced blocks labelled `math`. Use `\$` for ambiguous currency. KaTeX handles matrices, aligned equations and Chinese text. Markdown variants share the same parser. Embedded HTML is escaped and JSX, R and notebook cells are never executed.
 
 ### HTML interaction and safety
@@ -35,6 +39,10 @@ Images and document links resolve within the document directory and its subdirec
 `mdhtmleditor.autoPreview` 默认开启。其他插件将文件作为文本打开时，扩展只接管当前活动、未修改的本地目标文本标签。用本扩展的切换命令进入源码，可保持源码模式。关闭此设置只停用自动切回，默认编辑器关联由 VS Code 单独管理。
 
 点击标题、段落、列表项、表格、代码块或单条公式即可原位编辑。每次输入按源码区间写入 IDE 文档。按 **Esc** 或点击另一段收起，按 **Cmd/Ctrl+S** 保存。遇到外部修改时会停止写入，重新加载前可先复制草稿。支持上方列出的公式语法、矩阵、aligned 和中文。金额有歧义时可用 `\$`。各类 Markdown 文件使用同一解析器，不执行 JSX、R 或笔记本代码。
+
+预览中的 **Cmd/Ctrl+S** 会等待排队的修改完成，再调用 VS Code 的“保存但不格式化”。若执行前已切走，原文档会保留未保存状态。源码编辑器和自动保存仍遵循现有设置。
+
+隐藏预览时释放 Webview 和渲染快照。切回时会从 IDE 文档恢复静态视图和滚动位置，内联脚本需要重新手动启动。如果最后一次输入未得到写入确认，会显示可复制的只读草稿，避免覆盖新版文档。
 
 **Preview** 与 **✎ Edit** 共用禁用脚本的静态沙箱，保留内嵌样式、响应式布局和表格结构。输入框浮在页面上方，不挤占原页面的排版空间。
 

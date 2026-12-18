@@ -167,14 +167,12 @@ import { htmlPage, textHit } from "./page.mjs";
     input.focus({ preventScroll: true });
   }
   main.addEventListener("click", (e) => {
-    if (doc?.isHtml) return;
+    if (!doc || doc.isHtml || current?.conflict) return;
     const link = e.target.closest("[data-link]");
     if (link) {
       e.preventDefault();
-      if (!doc.isHtml || e.ctrlKey || e.metaKey) {
-        if (!current) post("link", { id: Number(link.dataset.link) });
-        return;
-      }
+      if (!current) post("link", { id: Number(link.dataset.link) });
+      return;
     }
     if (
       doc.mode !== "edit" ||
