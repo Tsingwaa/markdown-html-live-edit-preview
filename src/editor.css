@@ -1,19 +1,105 @@
-body{color:var(--vscode-editor-foreground);background:var(--vscode-editor-background);font:16px/1.65 var(--vscode-font-family);padding:0}
-main{max-width:900px;margin:auto;padding:1rem 4vw 25vh;overflow-wrap:anywhere}
-main:has(iframe){max-width:none;padding:0}
-iframe{width:100%;height:calc(100vh - 46px);border:none;background:white}
-#tools:not(:empty){position:sticky;top:0;background:var(--vscode-editor-background);padding:6px;z-index:3}
-button{background:var(--vscode-button-background);color:var(--vscode-button-foreground);padding:6px 12px;border:0;cursor:pointer;margin-right:6px}
-img{max-width:100%}
-pre,.katex-display{overflow:auto}
-pre,code,textarea{font-family:var(--vscode-editor-font-family);background:var(--vscode-textCodeBlock-background)}
-pre,td,th{padding:.5em}
-table{border-collapse:collapse}
-td,th{border:1px solid var(--vscode-panel-border)}
-[data-edit]{cursor:text}
-textarea{width:100%;box-sizing:border-box;min-height:3rem;resize:vertical;color:inherit;font-size:15px;line-height:1.5;border:1px solid var(--vscode-focusBorder);padding:8px}
-.draft{border-left:2px solid var(--vscode-focusBorder);padding-left:12px}
-.error{color:var(--vscode-errorForeground)}
-.inline{display:inline-block;position:relative;vertical-align:middle;max-width:100%}
-.inline textarea{display:block;min-height:0;max-width:100%;resize:none;padding:2px 5px;overflow:hidden}
-.inline .draft{position:absolute;top:100%;z-index:2;background:var(--vscode-editor-background);padding:4px 8px;white-space:nowrap}
+body {
+  color: var(--vscode-editor-foreground);
+  background: var(--vscode-editor-background);
+  font: 16px/1.65 var(--vscode-font-family);
+  padding: 0;
+}
+main {
+  max-width: 900px;
+  margin: auto;
+  padding: 1rem 4vw 25vh;
+  overflow-wrap: anywhere;
+}
+main:has(iframe) {
+  max-width: none;
+  padding: 0;
+}
+iframe {
+  width: 100%;
+  height: calc(100vh - 46px);
+  border: none;
+  background: white;
+}
+#tools:not(:empty) {
+  position: sticky;
+  top: 0;
+  background: var(--vscode-editor-background);
+  padding: 6px;
+  z-index: 3;
+}
+button {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+  padding: 6px 12px;
+  border: 0;
+  cursor: pointer;
+  margin-right: 6px;
+}
+img {
+  max-width: 100%;
+}
+pre,
+.katex-display {
+  overflow: auto;
+}
+pre,
+code,
+textarea {
+  font-family: var(--vscode-editor-font-family);
+  background: var(--vscode-textCodeBlock-background);
+}
+pre,
+td,
+th {
+  padding: 0.5em;
+}
+table {
+  border-collapse: collapse;
+}
+td,
+th {
+  border: 1px solid var(--vscode-panel-border);
+}
+[data-edit] {
+  cursor: text;
+}
+textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 3rem;
+  resize: vertical;
+  color: inherit;
+  font-size: 15px;
+  line-height: 1.5;
+  border: 1px solid var(--vscode-focusBorder);
+  padding: 8px;
+}
+.draft {
+  border-left: 2px solid var(--vscode-focusBorder);
+  padding-left: 12px;
+}
+.error {
+  color: var(--vscode-errorForeground);
+}
+.inline {
+  display: inline-block;
+  position: relative;
+  vertical-align: middle;
+  max-width: 100%;
+}
+.inline textarea {
+  display: block;
+  min-height: 0;
+  max-width: 100%;
+  resize: none;
+  padding: 2px 5px;
+  overflow: hidden;
+}
+.inline .draft {
+  position: absolute;
+  top: 100%;
+  z-index: 2;
+  background: var(--vscode-editor-background);
+  padding: 4px 8px;
+  white-space: nowrap;
+}

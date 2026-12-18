@@ -109,6 +109,12 @@
         "command": "mdhtmleditor.toggle",
         "key": "ctrl+alt+v",
         "when": "resourceScheme == file && resourceExtname =~ /^\\.(md|markdown|mdown|mkd|mkdn|rmd|qmd|mdx|html?)$/i && !isInDiffEditor && (activeCustomEditorId == mdhtmleditor.preview || activeEditor == workbench.editors.textResourceEditor || activeEditor == workbench.editors.textFileEditor)"
+      },
+      {
+        "command": "mdhtmleditor.save",
+        "key": "ctrl+s",
+        "mac": "cmd+s",
+        "when": "activeCustomEditorId == mdhtmleditor.preview && resourceScheme == file"
       }
     ],
     "configuration": {

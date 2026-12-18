@@ -21,7 +21,7 @@ HTML starts in a sandbox with scripts off. Choose **✎ Edit** for a static view
 
 To restore inline JavaScript interactions, review the document, trust its workspace, enable **mdhtmleditor.allowScripts** in user settings, then click **Run inline scripts** in Preview. Click **Stop scripts** to return to static preview. The isolated frame has no same-origin privilege or VS Code bridge. External scripts, inline event attributes, network APIs governed by CSP and form submissions are blocked. Pages requiring external dependencies or event attributes may remain partially functional. Only run code you trust.
 
-Images and document links resolve within the document directory and its subdirectories. Open links from Markdown or the static HTML editor. Remote resources, absolute paths and parent traversal are excluded. The extension does not upload documents.
+Images and document links resolve within the document directory and its subdirectories. Click a link in Markdown or Cmd/Ctrl-click it in the static HTML editor. Remote resources, absolute paths and parent traversal are excluded. The extension does not upload documents.
 
 ## 中文
 
@@ -33,7 +33,7 @@ Images and document links resolve within the document directory and its subdirec
 
 HTML 默认在禁用脚本的沙箱中预览。点击 **✎ Edit** 进入省略样式与活动内容的静态视图，再点元素编辑对应源码。结束编辑后选择 **Preview** 恢复页面样式。需要交互时，先审查文件并信任工作区，在用户设置中开启 `mdhtmleditor.allowScripts`，再手动点击 **Run inline scripts**。点击 **Stop scripts** 即可停止。仅允许隔离框架中的内联脚本。依赖外部脚本、事件属性、网络请求或表单提交的页面可能无法完整交互。
 
-支持文档所在目录及子目录内的相对图片与文件链接。请在 Markdown 或 HTML 静态编辑模式中打开链接。扩展不上传文档，不加载远程依赖。
+支持文档所在目录及子目录内的相对图片与文件链接。Markdown 中点击链接即可打开，HTML 静态编辑模式下按住 Cmd/Ctrl 再点击。扩展不上传文档，不加载远程依赖。
 
 ## Development / 开发
 
