@@ -1,6 +1,7 @@
 (() => {
   const api = acquireVsCodeApi(),
     secret = document.currentScript.dataset.secret;
+  document.currentScript.removeAttribute("data-secret");
   const main = document.querySelector("main"),
     tools = document.querySelector("#tools");
   let doc,
@@ -111,7 +112,11 @@
   });
   window.addEventListener("message", (e) => {
     const m = e.data;
-    if ((e.source && e.source !== window) || !m || m.secret !== secret) return;
+    // VS Code can deliver the event through an outer frame. Authenticate
+    // the panel instead of assuming that the event came from this window.
+    if (!secret || !m || m.secret !== secret) return;
+    const page = main.querySelector("iframe");
+    if (page && e.source === page.contentWindow) return;
     if (m.type === "draft") {
       if (current && m.seq === seq) current.draft.innerHTML = m.output;
       return;
@@ -160,6 +165,16 @@
       main.replaceChildren(frame);
     }
     queued = null;
+    if (m.verify) {
+      window.measurePreview().then(
+        (result) => post("rendered", { result, version: m.version }),
+        (error) =>
+          post("rendered", {
+            result: { error: String(error) },
+            version: m.version,
+          }),
+      );
+    }
   });
   post("ready");
 })();

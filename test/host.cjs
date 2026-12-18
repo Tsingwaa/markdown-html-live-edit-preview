@@ -31,7 +31,14 @@ exports.run = async () => {
   const dir = fs.mkdtempSync(path.join(__dirname, "../.vscode-test/fixture-"));
   for (const name of ["test.md", "test.HTML", "test.qMd"]) {
     const file = path.join(dir, name);
-    fs.writeFileSync(file, "Hello");
+    fs.writeFileSync(
+      file,
+      name === "test.md"
+        ? "# Live Preview 131\n\n$x_i^2$"
+        : name === "test.HTML"
+          ? "<h1>HTML preview</h1>"
+          : "Hello",
+    );
     const uri = v.Uri.file(file);
     const custom = (t) =>
       t instanceof v.TabInputCustom &&
@@ -39,26 +46,30 @@ exports.run = async () => {
       t.uri.fsPath === file;
     await v.commands.executeCommand("vscode.open", uri);
     await waitFor(name + " default", custom);
-    await waitFor(name + " webview ready", () => api.panel(uri)?.ready());
+    await waitFor(name + " DOM receipt", () => api.panel(uri)?.receipts.length);
+    const { receipts } = api.panel(uri);
+    const first = receipts[0];
+    assert.ok(!first.error, first.error);
     if (name === "test.md") {
-      const panel = api.panel(uri);
+      assert.equal(first.heading, "Live Preview 131");
+      assert.ok(first.math && first.font);
+      assert.equal(first.selected, "$x_i^2$");
+      await waitFor(
+        "formula edit rendered after Escape",
+        () => receipts.length >= 2,
+      );
       const doc = await v.workspace.openTextDocument(uri);
-      const original = doc.version;
-      const input = (value) =>
-        panel.dispatch({ type: "input", id: 0, version: original, value });
-      await Promise.all([input("你好"), input("你好 $x$")]);
-      assert.equal(doc.getText(), "你好 $x$");
+      assert.equal(doc.getText(), "# Live Preview 131\n\n$y_i^2$");
       assert.ok(doc.isDirty);
-      await panel.dispatch({
-        type: "commit",
-        id: 0,
-        version: original,
-        value: "你好 $x$",
-        save: true,
-      });
-      assert.equal(fs.readFileSync(file, "utf8"), "你好 $x$");
+      await v.commands.executeCommand("mdhtmleditor.save");
+      assert.equal(fs.readFileSync(file, "utf8"), doc.getText());
       assert.equal(doc.isDirty, false);
-    }
+    } else if (name === "test.HTML") {
+      assert.ok(first.frame);
+      await waitFor("HTML pencil view", () =>
+        receipts.some((r) => r.heading === "HTML preview"),
+      );
+    } else assert.equal(first.text, "Hello");
     await v.commands.executeCommand("mdhtmleditor.toggle");
     await waitFor(
       name + " source",

@@ -1,5 +1,6 @@
 import * as v from "vscode";
 import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { canRedirect, relative, target } from "./core.mjs";
 import { markdown } from "./markdown.mjs";
@@ -50,7 +51,15 @@ export function activate(ctx) {
   ctx.subscriptions.push(
     v.window.registerCustomEditorProvider(
       view,
-      { resolveCustomTextEditor: (d, p) => resolve(d, p, ctx.extensionUri) },
+      {
+        resolveCustomTextEditor: (d, p) =>
+          resolve(
+            d,
+            p,
+            ctx.extensionUri,
+            ctx.extensionMode === v.ExtensionMode.Test,
+          ),
+      },
       {
         webviewOptions: { retainContextWhenHidden: true },
         supportsMultipleEditorsPerDocument: true,
@@ -97,7 +106,8 @@ export function activate(ctx) {
       panel: (uri) => [...panels.values()].find((panel) => panel.active(uri)),
     };
 }
-function resolve(d, p, root) {
+function resolve(d, p, root, verify) {
+  const receipts = [];
   const w = p.webview;
   if (!target(d.uri)) {
     w.html = "<p>Use the text editor for virtual documents.</p>";
@@ -149,6 +159,7 @@ function resolve(d, p, root) {
     };
     send({
       type: "document",
+      verify,
       source,
       version,
       ranges,
@@ -190,13 +201,17 @@ function resolve(d, p, root) {
   });
   panels.set(p, {
     save: () => enqueue(() => !blocked && d.save()),
-    dispatch: (message) => enqueue(() => receive(message)),
-    ready: () => !!snapshot,
+    receipts,
     active: (uri) => p.active && uri.toString() === d.uri.toString(),
     flush: () => enqueue(() => !blocked),
   });
   async function receive(m) {
     if (m.type === "ready") return refresh();
+    if (verify && m.type === "rendered") {
+      receipts.push(m.result);
+      console.log("Preview receipt", m.version, m.result);
+      return;
+    }
     if (!snapshot) return;
     if (m.type === "reload") {
       blocked = false;
@@ -261,8 +276,11 @@ function resolve(d, p, root) {
     panels.delete(p);
     listeners.forEach((l) => l.dispose());
   });
+  const probe = verify
+    ? readFileSync(v.Uri.joinPath(root, "test", "probe.js").fsPath, "utf8")
+    : "";
   w.html = `<!doctype html><html><head>
  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}'; style-src ${w.cspSource} 'unsafe-inline'; img-src ${w.cspSource}; font-src ${w.cspSource}; frame-src 'self'; base-uri 'none'; form-action 'none'">
  <link rel="stylesheet" href="${asset("katex.min.css")}"><link rel="stylesheet" href="${asset("editor.css")}"></head>
- <body><nav id="tools"></nav><main></main><script nonce="${nonce}" data-secret="${secret}" src="${asset("client.js")}"></script></body></html>`;
+ <body><nav id="tools"></nav><main></main>${verify ? `<script nonce="${nonce}">${probe}</script>` : ""}<script nonce="${nonce}" data-secret="${secret}" src="${asset("client.js")}"></script></body></html>`;
 }

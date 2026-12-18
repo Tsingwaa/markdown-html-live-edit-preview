@@ -16,9 +16,10 @@ function setup() {
       },
     },
   );
-  const send = (data) =>
+  const send = (data, source = null) =>
     window.dispatchEvent(
       new window.MessageEvent("message", {
+        source,
         data: {
           type: "document",
           secret: "token",
@@ -129,4 +130,18 @@ test("switching to a leading formula preserves its own range after the previous 
   });
   assert.equal(document.querySelector("textarea").value, "$x$");
   window.close();
+});
+test("authenticated delivery from the outer VS Code frame and rejection of page messages", () => {
+  const { window, document, send } = setup();
+  const outer = new JSDOM("").window;
+  send({}, outer);
+  assert.equal(document.querySelector("main p")?.textContent, "a x");
+  send({ isHtml: true, mode: "preview" }, outer);
+  const child = document.querySelector("iframe").contentWindow;
+  send({ output: "forged" }, child);
+  send({ output: "forged", secret: "wrong" }, outer);
+  assert.ok(document.querySelector("iframe"));
+  assert.equal(document.querySelector("[data-secret]"), null);
+  window.close();
+  outer.close();
 });
