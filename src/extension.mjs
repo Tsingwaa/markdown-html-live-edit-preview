@@ -7,7 +7,12 @@ import {html} from './html.mjs'
 const view='mdhtmleditor.preview'
 const config=()=>v.workspace.getConfiguration('mdhtmleditor')
 const active=()=>v.window.tabGroups.activeTabGroup.activeTab
-const reopen=(uri,type)=>v.commands.executeCommand('vscode.openWith',uri,type,{viewColumn:v.ViewColumn.Active,preview:false})
+async function reopen(uri,type){
+ const tab=active()
+ if(tab?.input?.uri?.toString()!==uri.toString())return
+ try{await v.commands.executeCommand('reopenActiveEditorWith',type)}
+ catch{if(active()===tab)await v.commands.executeCommand('vscode.openWith',uri,type,{viewColumn:v.ViewColumn.Active,preview:false})}
+}
 export function activate(ctx){
  const manual=new Set()
  const key=(uri,group)=>group.viewColumn+'|'+uri.toString()
