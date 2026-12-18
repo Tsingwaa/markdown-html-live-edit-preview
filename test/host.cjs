@@ -28,7 +28,19 @@ exports.run=async()=>{
  const custom=t=>t instanceof v.TabInputCustom&&t.viewType.endsWith('mdhtmleditor.preview')&&t.uri.fsPath===file
  await v.commands.executeCommand('vscode.open',uri)
  await waitFor(name+' default',custom)
- await waitFor(name+' webview ready',()=>api.ready(uri))
+ await waitFor(name+' webview ready',()=>api.panel(uri)?.ready())
+ if(name==='test.md'){
+ const panel=api.panel(uri)
+ const doc=await v.workspace.openTextDocument(uri)
+ const original=doc.version
+ const input=value=>panel.dispatch({type:'input',id:0,version:original,value})
+ await Promise.all([input('你好'),input('你好 $x$')])
+ assert.equal(doc.getText(),'你好 $x$')
+ assert.ok(doc.isDirty)
+ await panel.dispatch({type:'commit',id:0,version:original,value:'你好 $x$',save:true})
+ assert.equal(fs.readFileSync(file,'utf8'),'你好 $x$')
+ assert.equal(doc.isDirty,false)
+ }
  await v.commands.executeCommand('mdhtmleditor.toggle')
  await waitFor(name+' source',t=>t instanceof v.TabInputText&&t.uri.fsPath===file)
  await new Promise(r=>setTimeout(r,400))
@@ -40,7 +52,7 @@ exports.run=async()=>{
  await waitFor(name+' closed',t=>t?.uri?.fsPath!==file)
  }
  const dirty=v.Uri.file(path.join(dir,'dirty.md'))
- fs.writeFileSync(dirty,'initial')
+ fs.writeFileSync(dirty.fsPath,'initial')
  const editor=await v.window.showTextDocument(dirty)
  await editor.edit(b=>b.insert(new v.Position(0,0),'changed'))
  await new Promise(r=>setTimeout(r,450))

@@ -1,3 +1,4 @@
+import {randomBytes} from 'node:crypto'
 import MarkdownIt from 'markdown-it'
 import katex from 'katex'
 const md=new MarkdownIt({html:false})
@@ -18,8 +19,7 @@ function mask(source,add){
  for(const t of md.parse(source,{})){
  if(['code_block','fence'].includes(t.type)) code.set(lines[t.map[0]],lines[t.map[1]]??source.length)
  }
- let prefix='MATHPLACEHOLDER'
- while(source.includes(prefix))prefix+='X'
+ const prefix='MATH'+randomBytes(12).toString('hex')
  const values=[],starts=[0]
  let out='',i=0
  const delimiters={'$$':'$$','$':'$','\\(':'\\)','\\[':'\\]'}
@@ -42,17 +42,17 @@ function mask(source,add){
  let j=from
  if(open==='$'&&/\s/.test(source[from])){copy(from);continue}
  while(j<source.length){
- if(source.startsWith(close,j))break
+ if(source.startsWith(close,j)||source[j]==='`')break
  if(source[j]==='\n'&&(!display||code.has(j+1)||/^\s*\n/.test(source.slice(j+1))))break
  j+=source[j]==='\\' ? 2:1
  }
  const body=source.slice(from,j)
- if(!source.startsWith(close,j)||!body.trim()||open==='$'&&(/\s$/.test(body)||/\d/.test(source[j+1])||/^\d[\d,.]*\s+[a-z]+\b/i.test(body))){
+ if(!source.startsWith(close,j)||!body.trim()||open==='$'&&(/\s$/.test(body)||/\d/.test(source[j+1])||/^\d[\d,.]*\s+(?:[a-z]{2,}\b|\\\$)/i.test(body))){
  copy(from);continue
  }
- const end=j+close.length
+ const start=i,end=j+close.length
  out+=prefix+values.length+'Z'
- values.push(()=>formula(body,display,add(end-body.length-close.length-open.length,end)))
+ values.push(()=>formula(body,display,add(start,end)))
  i=end
  }
  return {out,starts,prefix,values}
