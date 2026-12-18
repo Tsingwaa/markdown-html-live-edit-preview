@@ -37,6 +37,7 @@ export function activate(ctx){
  v.window.onDidChangeActiveTextEditor(editor=>setTimeout(()=>redirect(editor),100)),
  v.window.tabGroups.onDidChangeTabs(({closed})=>{for(const t of closed)if(t.input instanceof v.TabInputText)manual.delete(key(t.input.uri,t.group))}))
  redirect(v.window.activeTextEditor)
+ if(ctx.extensionMode===v.ExtensionMode.Test)return {ready:uri=>[...panels.values()].some(panel=>panel.active(uri)&&panel.ready())}
 }
 function resolve(d,p,root){
  const w=p.webview
@@ -83,7 +84,7 @@ function resolve(d,p,root){
  busy=false;blocked=true;refresh()
  v.window.showErrorMessage(error.message)
  })
- panels.set(p,{active:uri=>p.active&&uri.toString()===d.uri.toString(),flush:()=>enqueue(()=>!blocked)})
+ panels.set(p,{ready:()=>!!snapshot,active:uri=>p.active&&uri.toString()===d.uri.toString(),flush:()=>enqueue(()=>!blocked)})
  async function receive(m){
  if(m.type==='ready')return refresh()
  if(!snapshot)return
@@ -92,7 +93,7 @@ function resolve(d,p,root){
  mode=m.mode;return refresh()
  }
  const {version,links,session}=snapshot
- if(m.version!==version)return refresh()
+ if(m.version!==version){blocked=true;return refresh()}
  if(m.type==='link'&&Number.isSafeInteger(m.id)&&links[m.id]&&d.version===version){
  const uri=v.Uri.joinPath(dir,links[m.id])
  return v.window.showTextDocument(await v.workspace.openTextDocument(uri))

@@ -19,7 +19,7 @@ async function waitFor(step,predicate){
 }
 exports.run=async()=>{
  const ext=v.extensions.getExtension('Tsingwaa.mdhtmleditor')
- await ext.activate()
+ const api=await ext.activate()
  const dir=fs.mkdtempSync(path.join(__dirname,'../.vscode-test/fixture-'))
  for(const name of ['test.md','test.HTML','test.qMd']){
  const file=path.join(dir,name)
@@ -28,6 +28,7 @@ exports.run=async()=>{
  const custom=t=>t instanceof v.TabInputCustom&&t.viewType.endsWith('mdhtmleditor.preview')&&t.uri.fsPath===file
  await v.commands.executeCommand('vscode.open',uri)
  await waitFor(name+' default',custom)
+ await waitFor(name+' webview ready',()=>api.ready(uri))
  await v.commands.executeCommand('mdhtmleditor.toggle')
  await waitFor(name+' source',t=>t instanceof v.TabInputText&&t.uri.fsPath===file)
  await new Promise(r=>setTimeout(r,400))
@@ -38,6 +39,14 @@ exports.run=async()=>{
  await v.commands.executeCommand('workbench.action.closeActiveEditor')
  await waitFor(name+' closed',t=>t?.uri?.fsPath!==file)
  }
+ const dirty=v.Uri.file(path.join(dir,'dirty.md'))
+ fs.writeFileSync(dirty,'initial')
+ const editor=await v.window.showTextDocument(dirty)
+ await editor.edit(b=>b.insert(new v.Position(0,0),'changed'))
+ await new Promise(r=>setTimeout(r,450))
+ assert.equal(v.window.activeTextEditor?.document.isDirty,true)
+ await editor.document.save()
+ await v.commands.executeCommand('workbench.action.closeActiveEditor')
  const forced=v.Uri.file(path.join(dir,'test.md'))
  await v.commands.executeCommand('vscode.openWith',forced,'default')
  await waitFor('forced text redirect',t=>t instanceof v.TabInputCustom&&t.uri.fsPath===forced.fsPath)
