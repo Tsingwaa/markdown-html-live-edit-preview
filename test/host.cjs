@@ -40,7 +40,7 @@ exports.run = async () => {
   const fixture = fs
     .readFileSync(path.join(__dirname, "layout.html"), "utf8")
     .replace(/\r?\n/g, "\r\n");
-  for (const name of ["test.md", "test.HTML", "test.qMd"]) {
+  for (const name of ["test.HTML", "test.md", "test.qMd"]) {
     const file = path.join(dir, name);
     fs.writeFileSync(
       file,
@@ -55,7 +55,7 @@ exports.run = async () => {
       t instanceof v.TabInputCustom &&
       t.viewType.endsWith("mdhtmleditor.preview") &&
       t.uri.fsPath === file;
-    await v.commands.executeCommand("vscode.open", uri);
+    await v.commands.executeCommand("vscode.open", uri, { preview: false });
     await waitFor(name + " default", custom);
     await waitFor(name + " DOM receipt", () => api.panel(uri)?.receipts.length);
     const { receipts } = api.panel(uri);
@@ -63,7 +63,7 @@ exports.run = async () => {
     assert.ok(!first.error, first.error);
     if (name === "test.md") {
       assert.equal(first.heading, "Live Preview 131");
-      assert.ok(first.math && first.font);
+      assert.ok(first.math && first.font && first.mathCss);
       assert.equal(first.selected, "$x_i^2$");
       await waitFor(
         "formula edit rendered after Escape",
@@ -91,9 +91,15 @@ exports.run = async () => {
       await v.commands.executeCommand(
         "workbench.action.revertAndCloseActiveEditor",
       );
-      await waitFor("back to original preview", t=>custom(t)&&api.panel(uri)?.active(uri));
-      console.log("save result",await v.commands.executeCommand("mdhtmleditor.save"));
-      await waitFor("Markdown written to disk",()=>!doc.isDirty);
+      await waitFor(
+        "back to original preview",
+        (t) => custom(t) && api.panel(uri)?.active(uri),
+      );
+      console.log(
+        "save result",
+        await v.commands.executeCommand("mdhtmleditor.save"),
+      );
+      await waitFor("Markdown written to disk", () => !doc.isDirty);
       assert.equal(
         fs.readFileSync(file, "utf8"),
         "# Live Preview 131\n\n$y_i^2$",
@@ -102,9 +108,13 @@ exports.run = async () => {
     } else if (name === "test.HTML") {
       await waitFor(
         "HTML edit cycle",
-        () => receipts.length >= 8 || receipts.some((r) => r.error),
+        () => receipts.length >= 9 || receipts.some((r) => r.error),
       );
       assert.equal(receipts.find((r) => r.error)?.error, undefined);
+      assert.equal(first.mathCss, false);
+      assert.ok(
+        !require.cache[path.join(ext.extensionPath, "dist", "markdown.cjs")],
+      );
       const { metrics } = first;
       assert.equal(metrics.font, "19px");
       assert.equal(metrics.color, "rgb(22, 54, 108)");
@@ -130,6 +140,7 @@ exports.run = async () => {
           "preview",
           "run",
           "preview",
+          "edit",
         ],
       );
       assert.ok(receipts[1].aligned);
@@ -150,7 +161,27 @@ exports.run = async () => {
         fs.readFileSync(file, "utf8"),
         fixture.replace("旧值", "新值 &amp; &lt;税&gt;").replace("123", "456"),
       );
-    } else assert.equal(first.text, "Hello");
+      const panel = api.panel(uri);
+      const temporary = path.join(dir, "temporary.txt");
+      fs.writeFileSync(temporary, "standby");
+      await v.window.showTextDocument(v.Uri.file(temporary), {
+        preview: false,
+      });
+      await waitFor("hidden HTML snapshot released", () => panel.released());
+      await v.commands.executeCommand("workbench.action.closeActiveEditor");
+      await waitFor("static page restored", () =>
+        receipts.some((r) => r.restored),
+      );
+      assert.deepEqual(receipts.at(-1), {
+        restored: true,
+        mode: "edit",
+        scroll: [52, 8, 24],
+        focused: false,
+      });
+    } else {
+      assert.equal(first.text, "Hello");
+      assert.equal(first.mathCss, false);
+    }
     await v.commands.executeCommand("mdhtmleditor.toggle");
     await waitFor(
       name + " source",

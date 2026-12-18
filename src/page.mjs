@@ -1,11 +1,11 @@
 // Both static modes share one script-free document. Never relax the sandbox
 // of a live frame when starting or stopping explicitly trusted scripts.
-export function htmlPage(main, select, openLink) {
+export function htmlPage(main, select, openLink, initialScroll, saveScroll) {
   let frame,
     output,
     mode,
     overlay,
-    scroll = [];
+    scroll = initialScroll;
   function remember(d) {
     scroll = [];
     for (const node of d.querySelectorAll("*")) {
@@ -27,7 +27,23 @@ export function htmlPage(main, select, openLink) {
           d.querySelector('[data-mdhtml-id="' + key + '"]');
       node?.scrollTo({ left: x, top: y, behavior: "instant" });
     }
-    d.addEventListener("scroll", position, true);
+    d.addEventListener(
+      "scroll",
+      (e) => {
+        position();
+        const node = e.target === d ? d.scrollingElement : e.target;
+        const root = node === d.scrollingElement;
+        const key = node.getAttribute("data-mdhtml-id");
+        if (!root && !key && !node.id) return;
+        scroll = scroll.filter(([id, k, r]) =>
+          root ? !r : r || (key ? k !== key : id !== node.id),
+        );
+        if (node.scrollLeft || node.scrollTop)
+          scroll.push([node.id, key, root, node.scrollLeft, node.scrollTop]);
+        saveScroll(scroll);
+      },
+      true,
+    );
     d.defaultView.addEventListener("resize", position);
     // A click in the child must select the next node before the parent's
     // blur handler commits and closes the previous input.

@@ -25,12 +25,13 @@ await build({
   minifySyntax: true,
 });
 const result = await build({
-  entryPoints: ["src/extension.mjs"],
+  entryPoints: ["src/extension.mjs", "src/markdown.mjs", "src/html.mjs"],
   platform: "node",
   target: "node20",
   bundle: true,
-  external: ["vscode"],
-  outfile: dist + "/extension.cjs",
+  external: ["vscode", "./html.cjs", "./markdown.cjs"],
+  outdir: dist,
+  outExtension: { ".js": ".cjs" },
   define,
   minifySyntax: true,
   metafile: true,

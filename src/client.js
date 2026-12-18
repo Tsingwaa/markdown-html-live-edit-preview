@@ -3,6 +3,43 @@ import { htmlPage, textHit } from "./page.mjs";
   const api = acquireVsCodeApi(),
     secret = document.currentScript.dataset.secret;
   document.currentScript.removeAttribute("data-secret");
+  const mathCss = document.currentScript.dataset.math;
+  let mathStyle;
+  function loadMath(output) {
+    if (!mathCss || mathStyle || !output.includes('class="katex"')) return;
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = mathCss;
+    mathStyle = new Promise((resolve) => {
+      link.onload = link.onerror = resolve;
+    });
+    document.head.append(link);
+  }
+  // VS Code may destroy a hidden Webview before the final edit is acknowledged.
+  // Keep only that unconfirmed input. Never replay it into a newer document.
+  const state = api.getState?.() ?? {};
+  let restoring = true;
+  function persist() {
+    api.setState?.(state);
+  }
+  function checkpoint(value) {
+    const ticket = crypto.randomUUID();
+    state.draft = { ticket, value };
+    persist();
+    return ticket;
+  }
+  function acknowledge(ticket) {
+    if (ticket && ticket === state.draft?.ticket) {
+      delete state.draft;
+      persist();
+    }
+  }
+  window.addEventListener("scroll", () => {
+    if (!doc?.isHtml) {
+      state.y = window.scrollY;
+      persist();
+    }
+  });
   const main = document.querySelector("main"),
     tools = document.querySelector("#tools");
   let doc,
@@ -12,6 +49,8 @@ import { htmlPage, textHit } from "./page.mjs";
     nextMode,
     seq = 0;
   function post(type, data = {}) {
+    if (type === "input" || type === "commit")
+      data.ticket = checkpoint(data.value);
     api.postMessage({ secret, type, version: doc?.version, ...data });
   }
   function button(label, action) {
@@ -22,6 +61,8 @@ import { htmlPage, textHit } from "./page.mjs";
   }
   function conflict() {
     current.conflict = true;
+    checkpoint(current.input.value);
+    post("conflict");
     nextMode = null;
     queued = null;
     tools.textContent = "Document changed. Copy your draft before reloading. ";
@@ -50,6 +91,11 @@ import { htmlPage, textHit } from "./page.mjs";
     },
     (id) => {
       if (!current) post("link", { id });
+    },
+    state.scroll ?? [],
+    (scroll) => {
+      state.scroll = scroll;
+      persist();
     },
   );
 
@@ -161,15 +207,36 @@ import { htmlPage, textHit } from "./page.mjs";
     if (!secret || !m || m.secret !== secret) return;
     const childFrame = main.querySelector("iframe");
     if (childFrame && e.source === childFrame.contentWindow) return;
+    if (m.type === "applied") {
+      acknowledge(m.accepted);
+      return;
+    }
     if (m.type === "draft") {
       if (current && !pending && m.seq === seq) {
         if (doc.isHtml) page.show({ ...m, mode: "edit" });
-        else current.draft.innerHTML = m.output;
+        else {
+          loadMath(m.output);
+          current.draft.innerHTML = m.output;
+        }
       }
       return;
     }
     if (m.type !== "document") return;
+    if (restoring && state.draft && state.draft.ticket !== m.accepted) {
+      restoring = false;
+      doc = m;
+      const input = document.createElement("textarea");
+      input.value = state.draft.value;
+      input.setAttribute("aria-label", "Unconfirmed edit");
+      main.replaceChildren(input);
+      current = { input };
+      return conflict();
+    }
+    if (m.ack && current?.conflict) acknowledge(state.draft?.ticket);
+    acknowledge(m.accepted);
     if (current && !m.ack) return conflict();
+    const restoreY = restoring && state.y;
+    restoring = false;
     if (m.isHtml) page.close(m, current?.conflict);
     if (nextMode && m.ack) {
       current = null;
@@ -204,6 +271,7 @@ import { htmlPage, textHit } from "./page.mjs";
       return;
     }
     if (m.mode === "edit") {
+      loadMath(m.output);
       main.innerHTML = m.output;
       if (queued != null) {
         const el = [...main.querySelectorAll("[data-edit]")].find(
@@ -217,8 +285,9 @@ import { htmlPage, textHit } from "./page.mjs";
     queued = null;
     if (__TEST__) report(m);
   });
-  function report(m) {
+  async function report(m) {
     if (!__TEST__) return;
+    await mathStyle;
     window.measurePreview(m.mode).then(
       (result) => post("rendered", { result, version: m.version }),
       (error) =>
@@ -228,5 +297,5 @@ import { htmlPage, textHit } from "./page.mjs";
         }),
     );
   }
-  post("ready");
+  post("ready", { pending: state.draft?.ticket });
 })();

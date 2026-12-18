@@ -3,8 +3,6 @@ import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { canRedirect, relative, target } from "./core.mjs";
-import { markdown } from "./markdown.mjs";
-import { html, escapeText } from "./html.mjs";
 import { editingSession, serial } from "./session.mjs";
 const panels = new Map();
 const view = "mdhtmleditor.preview";
@@ -55,7 +53,7 @@ export function activate(ctx) {
         resolveCustomTextEditor: (d, p) => resolve(d, p, ctx.extensionUri),
       },
       {
-        webviewOptions: { retainContextWhenHidden: true },
+        webviewOptions: { retainContextWhenHidden: false },
         supportsMultipleEditorsPerDocument: true,
       },
     ),
@@ -114,13 +112,20 @@ function resolve(d, p, root) {
     secret = randomBytes(24).toString("hex");
   w.options = { enableScripts: true, localResourceRoots: [dist, dir] };
   const isHtml = /\.html?$/i.test(d.uri.path);
+  // Separate CommonJS entries keep the unused parser out of this panel's startup.
+  const { html, escapeText, markdown } = isHtml
+    ? require("./html.cjs")
+    : require("./markdown.cjs");
   let mode = isHtml ? "preview" : "edit",
     snapshot,
+    accepted,
+    ready = false,
     busy = false,
     disposed = false;
   const allowed = () =>
     isHtml && v.workspace.isTrusted && config().get("allowScripts") === true;
-  const send = (data) => !disposed && w.postMessage({ ...data, secret });
+  const send = (data) =>
+    ready && !disposed && w.postMessage({ ...data, secret });
   function render(source, ranges, links, texts) {
     const add = (a, b) => ranges.push([a, b]) - 1;
     const image = (url) => {
@@ -137,7 +142,7 @@ function resolve(d, p, root) {
     );
   }
   function refresh(ack = false) {
-    if (disposed || busy) return;
+    if (disposed || busy || !ready) return;
     const source = d.getText(),
       version = d.version,
       ranges = [],
@@ -155,6 +160,7 @@ function resolve(d, p, root) {
     };
     send({
       type: "document",
+      accepted,
       source,
       version,
       ranges,
@@ -192,7 +198,6 @@ function resolve(d, p, root) {
     // The built-in command targets the active editor. Recheck after the
     // queue drains, with no asynchronous work between this guard and save.
     const tab = active();
-    if(__TEST__) console.log("preview save guard",blocked,disposed,d.isClosed,p.active,tab?.isActive,tab?.group.isActive,tab?.group.viewColumn,p.viewColumn,tab?.input?.viewType);
     if (
       blocked ||
       disposed ||
@@ -222,19 +227,28 @@ function resolve(d, p, root) {
   });
   panels.set(p, {
     save: () => enqueue(savePreview),
-    ...(__TEST__ ? { enqueue } : {}),
+    ...(__TEST__ ? { enqueue, released: () => !ready && !snapshot } : {}),
     receipts,
     active: (uri) => p.active && uri.toString() === d.uri.toString(),
     flush: () => enqueue(() => !blocked),
   });
   async function receive(m) {
-    if (m.type === "ready") return refresh();
+    if (m.type === "ready") {
+      ready = true;
+      if (mode === "run") mode = "preview";
+      blocked = !!m.pending && m.pending !== accepted;
+      return refresh();
+    }
     if (__TEST__ && m.type === "rendered") {
       receipts.push(m.result);
       console.log("Preview receipt", m.version, m.result);
       return;
     }
     if (!snapshot) return;
+    if (m.type === "conflict") {
+      blocked = true;
+      return;
+    }
     if (m.type === "reload") {
       blocked = false;
       return refresh(true);
@@ -284,12 +298,23 @@ function resolve(d, p, root) {
       blocked = true;
       return refresh();
     }
+    accepted = m.ticket;
     if (m.type === "commit") return refresh(true);
+    send({ type: "applied", accepted });
     if (text) return;
     const output = render(isHtml ? d.getText() : m.value, [], [], {});
     send({ type: "draft", seq: m.seq, output });
   }
   const listeners = [
+    p.onDidChangeViewState(() => {
+      if (!p.visible)
+        enqueue(() => {
+          if (p.visible) return;
+          ready = false;
+          snapshot = undefined;
+          if (mode === "run") mode = "preview";
+        });
+    }),
     w.onDidReceiveMessage((m) => {
       if (m?.secret === secret && !disposed && (m.type === "ready" || p.active))
         enqueue(() => receive(m));
@@ -314,6 +339,6 @@ function resolve(d, p, root) {
     : "";
   w.html = `<!doctype html><html><head>
  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}'; style-src ${w.cspSource} 'unsafe-inline'; img-src ${w.cspSource}; font-src ${w.cspSource}; frame-src 'self'; base-uri 'none'; form-action 'none'">
- <link rel="stylesheet" href="${asset("katex.min.css")}"><link rel="stylesheet" href="${asset("editor.css")}"></head>
- <body><nav id="tools"></nav><main></main>${__TEST__ ? `<script nonce="${nonce}">${probe}</script>` : ""}<script nonce="${nonce}" data-secret="${secret}" src="${asset("client.js")}"></script></body></html>`;
+ <link rel="stylesheet" href="${asset("editor.css")}"></head>
+ <body><nav id="tools"></nav><main></main>${__TEST__ ? `<script nonce="${nonce}">${probe}</script>` : ""}<script nonce="${nonce}" data-secret="${secret}" data-math="${isHtml ? "" : asset("katex.min.css")}" src="${asset("client.js")}"></script></body></html>`;
 }

@@ -27,6 +27,7 @@ window.measurePreview = async function (mode) {
     heading: visible(heading) ? heading.textContent : null,
     text: main.innerText.trim(),
     frame: visible(frame),
+    mathCss: !!document.querySelector('link[href*="katex.min.css"]'),
     math: visible(glyph),
   };
   if (frame) {
@@ -53,6 +54,14 @@ window.measurePreview = async function (mode) {
       return [x, y, width, height];
     };
     const scroll = get("#scroll");
+    if (!phase && get("#digit").textContent === "456") {
+      return {
+        restored: true,
+        mode,
+        scroll: [view.scrollY, scroll.scrollLeft, scroll.scrollTop],
+        focused: document.activeElement.matches("input,textarea"),
+      };
+    }
     if (!phase) {
       view.scrollTo(0, 52);
       scroll.scrollTo(8, 24);
@@ -91,7 +100,7 @@ window.measurePreview = async function (mode) {
         new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
       );
     if (result.phase === 5) scripts();
-    if (result.phase === 0 || result.phase === 4) toggle();
+    if ([0, 4, 7].includes(result.phase)) toggle();
     if (result.phase === 1 || result.phase === 2) {
       const first = result.phase === 1;
       const node = get(first ? "#label" : "#digit");
