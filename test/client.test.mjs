@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import { readFileSync } from "node:fs";
-const code = readFileSync("src/client.js", "utf8");
-function setup() {
+const code = readFileSync("dist/client.js", "utf8");
+function setup(state = {}) {
   const messages = [];
   const { window } = new JSDOM(
     '<nav id="tools"></nav><main></main><script data-secret="token">' +
@@ -12,7 +12,13 @@ function setup() {
     {
       runScripts: "dangerously",
       beforeParse(w) {
-        w.acquireVsCodeApi = () => ({ postMessage: (m) => messages.push(m) });
+        w.acquireVsCodeApi = () => ({
+          postMessage: (m) => messages.push(m),
+          getState: () => structuredClone(state),
+          setState: (value) => {
+            state = structuredClone(value);
+          },
+        });
       },
     },
   );
@@ -36,7 +42,13 @@ function setup() {
         },
       }),
     );
-  return { window, send, messages, document: window.document };
+  return {
+    window,
+    send,
+    messages,
+    document: window.document,
+    saved: () => state,
+  };
 }
 test("inline editing preserves IME focus, adaptive width and ignores stale previews", () => {
   const { document, window, send, messages } = setup();
@@ -91,10 +103,13 @@ test("untrusted messages are ignored, external changes keep unsaved text availab
   assert.match(document.querySelector("nav").textContent, /changed/);
   window.close();
 });
-test("HTML starts sandboxed and never grants same-origin access", () => {
+test("only the static sandbox allows parent DOM access", () => {
   const { document, window, send } = setup();
   send({ isHtml: true, mode: "preview" });
-  assert.equal(document.querySelector("iframe").getAttribute("sandbox"), "");
+  assert.equal(
+    document.querySelector("iframe").getAttribute("sandbox"),
+    "allow-same-origin",
+  );
   send({ isHtml: true, mode: "run", allowed: true });
   assert.equal(
     document.querySelector("iframe").getAttribute("sandbox"),
@@ -144,4 +159,42 @@ test("authenticated delivery from the outer VS Code frame and rejection of page 
   assert.equal(document.querySelector("[data-secret]"), null);
   window.close();
   outer.close();
+});
+
+test("only the most recent unconfirmed edit survives suspension; no automatic replay", () => {
+  const a = setup();
+  a.send();
+  a.document.querySelector("p").click();
+  const input = a.document.querySelector("textarea");
+  const type = (value) => {
+    input.value = value;
+    input.dispatchEvent(new a.window.InputEvent("input"));
+    return a.messages.at(-1).ticket;
+  };
+  const first = type("中文");
+  const last = type("中文草稿");
+  a.send({ type: "applied", accepted: first });
+  const state = a.saved();
+  assert.equal(state.draft.value, "中文草稿");
+  a.window.close();
+  const b = setup(state);
+  assert.equal(b.messages[0].pending, last);
+  b.send({ version: 4, accepted: first });
+  assert.equal(b.document.querySelector("textarea").value, "中文草稿");
+  assert.equal(b.document.querySelector("textarea").readOnly, true);
+  assert.deepEqual(
+    b.messages.map((m) => m.type),
+    ["ready", "conflict"],
+  );
+  b.document.querySelector("button").click();
+  b.send({ version: 4, ack: true });
+  assert.equal(b.saved().draft, undefined);
+  assert.equal(b.document.querySelector("textarea"), null);
+  b.window.close();
+  const c = setup(state);
+  c.send({ version: 3, accepted: last });
+  assert.equal(c.saved().draft, undefined);
+  assert.equal(c.document.querySelector("textarea"), null);
+  assert.equal(c.messages.length, 1);
+  c.window.close();
 });

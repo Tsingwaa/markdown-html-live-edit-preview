@@ -6,22 +6,41 @@ import {
   writeFileSync,
   readdirSync,
 } from "node:fs";
-mkdirSync("dist", { recursive: true });
+const testing = process.argv.includes("--test");
+const root = testing ? ".vscode-test/extension" : ".";
+const dist = root + "/dist";
+const define = { __TEST__: String(testing) };
+mkdirSync(dist, { recursive: true });
+if (testing) {
+  cpSync("package.json", root + "/package.json");
+  cpSync("test/probe.js", root + "/test/probe.js");
+}
+await build({
+  entryPoints: ["src/client.js"],
+  bundle: true,
+  platform: "browser",
+  target: "es2022",
+  outfile: dist + "/client.js",
+  define,
+  minifySyntax: true,
+});
 const result = await build({
-  entryPoints: ["src/extension.mjs"],
+  entryPoints: ["src/extension.mjs", "src/markdown.mjs", "src/html.mjs"],
   platform: "node",
   target: "node20",
   bundle: true,
-  external: ["vscode"],
-  outfile: "dist/extension.cjs",
+  external: ["vscode", "./html.cjs", "./markdown.cjs"],
+  outdir: dist,
+  outExtension: { ".js": ".cjs" },
+  define,
+  minifySyntax: true,
   metafile: true,
 });
 for (const file of ["fonts", "katex.min.css"])
-  cpSync("node_modules/katex/dist/" + file, "dist/" + file, {
+  cpSync("node_modules/katex/dist/" + file, dist + "/" + file, {
     recursive: true,
   });
-for (const file of ["client.js", "editor.css"])
-  cpSync("src/" + file, "dist/" + file);
+cpSync("src/editor.css", dist + "/editor.css");
 const packages = new Set(
   Object.keys(result.metafile.inputs)
     .filter((p) => p.includes("node_modules/"))
@@ -40,4 +59,4 @@ for (const dir of [...packages].sort()) {
     files.map((f) => readFileSync(dir + "/" + f, "utf8")).join("\n") +
     "\n\n";
 }
-writeFileSync("dist/ThirdPartyNotices.txt", notices);
+writeFileSync(dist + "/ThirdPartyNotices.txt", notices);

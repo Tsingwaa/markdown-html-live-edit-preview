@@ -3,8 +3,6 @@ import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { canRedirect, relative, target } from "./core.mjs";
-import { markdown } from "./markdown.mjs";
-import { html } from "./html.mjs";
 import { editingSession, serial } from "./session.mjs";
 const panels = new Map();
 const view = "mdhtmleditor.preview";
@@ -52,16 +50,10 @@ export function activate(ctx) {
     v.window.registerCustomEditorProvider(
       view,
       {
-        resolveCustomTextEditor: (d, p) =>
-          resolve(
-            d,
-            p,
-            ctx.extensionUri,
-            ctx.extensionMode === v.ExtensionMode.Test,
-          ),
+        resolveCustomTextEditor: (d, p) => resolve(d, p, ctx.extensionUri),
       },
       {
-        webviewOptions: { retainContextWhenHidden: true },
+        webviewOptions: { retainContextWhenHidden: false },
         supportsMultipleEditorsPerDocument: true,
       },
     ),
@@ -101,13 +93,13 @@ export function activate(ctx) {
     }),
   );
   redirect(v.window.activeTextEditor);
-  if (ctx.extensionMode === v.ExtensionMode.Test)
+  if (__TEST__)
     return {
       panel: (uri) => [...panels.values()].find((panel) => panel.active(uri)),
     };
 }
-function resolve(d, p, root, verify) {
-  const receipts = [];
+function resolve(d, p, root) {
+  const receipts = __TEST__ ? [] : undefined;
   const w = p.webview;
   if (!target(d.uri)) {
     w.html = "<p>Use the text editor for virtual documents.</p>";
@@ -120,14 +112,22 @@ function resolve(d, p, root, verify) {
     secret = randomBytes(24).toString("hex");
   w.options = { enableScripts: true, localResourceRoots: [dist, dir] };
   const isHtml = /\.html?$/i.test(d.uri.path);
+  // Separate CommonJS entries keep the unused parser out of this panel's startup.
+  const { html, escapeText, markdown } = isHtml
+    ? require("./html.cjs")
+    : require("./markdown.cjs");
   let mode = isHtml ? "preview" : "edit",
     snapshot,
+    draftTimer,
+    accepted,
+    ready = false,
     busy = false,
     disposed = false;
   const allowed = () =>
     isHtml && v.workspace.isTrusted && config().get("allowScripts") === true;
-  const send = (data) => !disposed && w.postMessage({ ...data, secret });
-  function render(source, ranges, links) {
+  const send = (data) =>
+    ready && !disposed && w.postMessage({ ...data, secret });
+  function render(source, ranges, links, texts) {
     const add = (a, b) => ranges.push([a, b]) - 1;
     const image = (url) => {
       const path = relative(url);
@@ -136,33 +136,37 @@ function resolve(d, p, root, verify) {
     };
     const link = (url) => links.push(relative(url)) - 1;
     const output = isHtml
-      ? html(source, add, image, link, mode, nonce)
+      ? html(source, add, image, link, mode, nonce, texts)
       : markdown(source, add, image, link);
     return (
       output || '<p data-edit="' + add(0, source.length) + '">Edit source…</p>'
     );
   }
   function refresh(ack = false) {
-    if (disposed || busy) return;
+    clearTimeout(draftTimer);
+    if (disposed || busy || !ready) return;
     const source = d.getText(),
       version = d.version,
       ranges = [],
-      links = [];
+      links = [],
+      texts = {};
     if (mode === "run" && !allowed()) mode = "preview";
-    const output = render(source, ranges, links);
+    const output = render(source, ranges, links, texts);
     snapshot = {
       source,
       version,
       ranges,
+      texts,
       links,
       session: editingSession(source, version, ranges),
     };
     send({
       type: "document",
-      verify,
+      accepted,
       source,
       version,
       ranges,
+      texts,
       output,
       mode,
       isHtml,
@@ -192,6 +196,35 @@ function resolve(d, p, root, verify) {
     return v.workspace.applyEdit(change);
   }
   let blocked = false;
+  async function savePreview() {
+    // The built-in command targets the active editor. Recheck after the
+    // queue drains, with no asynchronous work between this guard and save.
+    const tab = active();
+    if (
+      blocked ||
+      disposed ||
+      d.isClosed ||
+      !p.active ||
+      !tab?.isActive ||
+      !tab.group.isActive ||
+      tab.group.viewColumn !== p.viewColumn ||
+      !(tab.input instanceof v.TabInputCustom) ||
+      ![view, "mainThreadCustomEditors." + view].includes(tab.input.viewType) ||
+      tab.input.uri.toString() !== d.uri.toString()
+    )
+      return false;
+    if (!d.isDirty) return true;
+    try {
+      await v.commands.executeCommand(
+        "workbench.action.files.saveWithoutFormatting",
+      );
+    } catch (error) {
+      v.window.showErrorMessage("Could not save preview: " + error.message);
+      return false;
+    }
+    if (d.isDirty) v.window.showWarningMessage("Document is still unsaved.");
+    return !d.isDirty;
+  }
   // The queue also provides a barrier for save and editor replacement.
   const enqueue = serial((error) => {
     busy = false;
@@ -200,23 +233,34 @@ function resolve(d, p, root, verify) {
     v.window.showErrorMessage(error.message);
   });
   panels.set(p, {
-    save: () => enqueue(() => !blocked && d.save()),
+    save: () => enqueue(savePreview),
+    ...(__TEST__ ? { enqueue, released: () => !ready && !snapshot } : {}),
     receipts,
     active: (uri) => p.active && uri.toString() === d.uri.toString(),
     flush: () => enqueue(() => !blocked),
   });
   async function receive(m) {
-    if (m.type === "ready") return refresh();
-    if (verify && m.type === "rendered") {
+    if (m.type === "ready") {
+      ready = true;
+      if (mode === "run") mode = "preview";
+      blocked = !!m.pending && m.pending !== accepted;
+      return refresh();
+    }
+    if (__TEST__ && m.type === "rendered") {
       receipts.push(m.result);
       console.log("Preview receipt", m.version, m.result);
       return;
     }
     if (!snapshot) return;
+    if (m.type === "conflict") {
+      blocked = true;
+      return;
+    }
     if (m.type === "reload") {
       blocked = false;
       return refresh(true);
     }
+    if (blocked) return;
     if (
       m.type === "mode" &&
       isHtml &&
@@ -240,12 +284,21 @@ function resolve(d, p, root, verify) {
       return v.window.showTextDocument(await v.workspace.openTextDocument(uri));
     }
     if (mode !== "edit" || !["input", "commit"].includes(m.type)) return;
+    if (typeof m.value !== "string" || !Number.isSafeInteger(m.id)) return;
+    const text = snapshot.texts[m.id];
+    if (text) {
+      const [a, b] = snapshot.ranges[m.id];
+      const value =
+        m.value === text.value.slice(text.from, text.to)
+          ? snapshot.source.slice(a, b)
+          : escapeText(m.value);
+      m = { ...m, value };
+    }
     busy = true;
     let ok = false;
     try {
       ok = await session.apply(m, document, write);
-      if (ok && m.type === "commit" && m.save === true && !(await d.save()))
-        v.window.showWarningMessage("Document is still unsaved.");
+      if (ok && m.type === "commit" && m.save === true) await savePreview();
     } finally {
       busy = false;
     }
@@ -253,10 +306,50 @@ function resolve(d, p, root, verify) {
       blocked = true;
       return refresh();
     }
+    accepted = m.ticket;
     if (m.type === "commit") return refresh(true);
-    send({ type: "draft", seq: m.seq, output: render(m.value, [], []) });
+    send({ type: "applied", accepted });
+    // Direct HTML text edits already update their text node in place.
+    if (text) return;
+    if (isHtml) {
+      // Only explicit element source edits need a fresh page preview.
+      // Coalesce rendering without delaying the underlying document writes.
+      clearTimeout(draftTimer);
+      const versionAfterEdit = d.version;
+      draftTimer = setTimeout(
+        () =>
+          enqueue(() => {
+            if (
+              !ready ||
+              disposed ||
+              !p.visible ||
+              snapshot?.session !== session ||
+              d.version !== versionAfterEdit
+            )
+              return;
+            send({
+              type: "draft",
+              seq: m.seq,
+              output: render(d.getText(), [], [], {}),
+            });
+          }),
+        120,
+      );
+      return;
+    }
+    send({ type: "draft", seq: m.seq, output: render(m.value, [], [], {}) });
   }
   const listeners = [
+    p.onDidChangeViewState(() => {
+      if (!p.visible)
+        enqueue(() => {
+          if (p.visible) return;
+          clearTimeout(draftTimer);
+          ready = false;
+          snapshot = undefined;
+          if (mode === "run") mode = "preview";
+        });
+    }),
     w.onDidReceiveMessage((m) => {
       if (m?.secret === secret && !disposed && (m.type === "ready" || p.active))
         enqueue(() => receive(m));
@@ -272,15 +365,16 @@ function resolve(d, p, root, verify) {
     }),
   ];
   p.onDidDispose(() => {
+    clearTimeout(draftTimer);
     disposed = true;
     panels.delete(p);
     listeners.forEach((l) => l.dispose());
   });
-  const probe = verify
+  const probe = __TEST__
     ? readFileSync(v.Uri.joinPath(root, "test", "probe.js").fsPath, "utf8")
     : "";
   w.html = `<!doctype html><html><head>
  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'nonce-${nonce}'; style-src ${w.cspSource} 'unsafe-inline'; img-src ${w.cspSource}; font-src ${w.cspSource}; frame-src 'self'; base-uri 'none'; form-action 'none'">
- <link rel="stylesheet" href="${asset("katex.min.css")}"><link rel="stylesheet" href="${asset("editor.css")}"></head>
- <body><nav id="tools"></nav><main></main>${verify ? `<script nonce="${nonce}">${probe}</script>` : ""}<script nonce="${nonce}" data-secret="${secret}" src="${asset("client.js")}"></script></body></html>`;
+ <link rel="stylesheet" href="${asset("editor.css")}"></head>
+ <body><nav id="tools"></nav><main></main>${__TEST__ ? `<script nonce="${nonce}">${probe}</script>` : ""}<script nonce="${nonce}" data-secret="${secret}" data-math="${isHtml ? "" : asset("katex.min.css")}" src="${asset("client.js")}"></script></body></html>`;
 }

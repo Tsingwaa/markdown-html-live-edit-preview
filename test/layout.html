@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh"><head><style>
+:root { --ink:rgb(22, 54, 108); }
+body { margin:0; height:240vh; font:17px/26px sans-serif; }
+header { position:sticky; top:0; background:#fafafa; z-index:3; }
+#layout { width:93%; display:grid; grid-template-columns:minmax(0, 3fr) minmax(0,1fr); gap:8px; margin:70px auto 0 }
+@media (max-width:1100px) { #layout {width:88%} }
+.bar { display:flex; justify-content:space-between; }
+[data-role=amount] { color:var(--ink); font-size:19px; }
+#scroll {overflow:auto; height:136px}
+table { border-collapse:collapse; table-layout:fixed; width:2600px }
+td,th {height:32px; border:1px solid navy}
+th { position:sticky;top:0; background:white; }
+</style></head><body>
+<header>sticky</header>
+<div id="layout"><section>
+<div class="bar"><h1 id="title">Layout</h1><span>Today</span></div>
+<div id="scroll"><table><thead><tr><th>name</th><th>value</th></tr></thead>
+<tbody><tr><td>before</td><td>100</td></tr>
+<tr><td>Cost <strong id="label" data-role="amount">旧值</strong> total</td><td id="digit">123</td></tr>
+<tr><td>after</td><td>400</td></tr><tr><td>last</td><td>500</td></tr></tbody></table></div>
+</section><aside id="other">Unchanged</aside></div>
+<script>
+document.body.dataset.ran='yes'
+let isolated=false
+try { void parent.document.body } catch { isolated=true }
+parent.postMessage({type:"document",output:"forged",probe:"isolation",isolated,bridge:typeof acquireVsCodeApi},"*")
+</script>
+<div onclick="alert(1)"><iframe srcdoc="bad"></iframe><a href="https://example.invalid/">remote</a></div>
+</body></html>

@@ -1,12 +1,12 @@
 import { randomBytes } from "node:crypto";
 import MarkdownIt from "markdown-it";
-import katex from "katex";
+import { renderMath } from "./math.cjs";
 const md = new MarkdownIt({ html: false });
 const escape = md.utils.escapeHtml;
 function formula(body, display, id) {
   let content;
   try {
-    content = katex.renderToString(body.trim(), {
+    content = renderMath(body.trim(), {
       displayMode: display,
       strict: "ignore",
       trust: false,
