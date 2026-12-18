@@ -83,6 +83,7 @@ exports.run = async () => {
       assert.equal(metrics.boxes[5][2], 2600);
       for (const r of receipts) {
         assert.ok(r.frame && r.safe);
+        if (r.phase <= 5) assert.ok(r.originalFrame);
         if (r.mode !== "run") assert.deepEqual(r.metrics, metrics);
         if (r.clicked) assert.deepEqual(r.clicked, metrics);
       }

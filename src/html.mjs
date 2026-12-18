@@ -26,6 +26,8 @@ function mapText(node, parent, index, source, add, texts) {
   const loc = node.sourceCodeLocation;
   if (node.nodeName !== "#text" || !loc || parent === undefined) return;
   const raw = source.slice(loc.startOffset, loc.endOffset);
+  // Recovered malformed tables can join text from noncontiguous source.
+  if (raw.includes("<")) return;
   const start = raw.length - raw.trimStart().length;
   const end = raw.trimEnd().length;
   if (start >= end || /[\r\n]/.test(raw.slice(start, end))) return;
@@ -68,6 +70,8 @@ export function html(source, add, image, link, mode, nonce, texts = null) {
           name.startsWith("aria-") ||
           (name.startsWith("data-") && !name.startsWith("data-mdhtml-")),
       );
+      if (tag === "input" && get("type")?.toLowerCase() === "file")
+        keep.push(attr("disabled", ""));
       if (tag === "img" && get("src")) {
         const url = image(get("src"));
         if (url) {

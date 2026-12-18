@@ -21,6 +21,7 @@ import { htmlPage, textHit } from "./page.mjs";
     tools.append(b);
   }
   function conflict() {
+    current.conflict = true;
     nextMode = null;
     queued = null;
     tools.textContent = "Document changed. Copy your draft before reloading. ";
@@ -169,7 +170,7 @@ import { htmlPage, textHit } from "./page.mjs";
     }
     if (m.type !== "document") return;
     if (current && !m.ack) return conflict();
-    if (m.isHtml) page.close();
+    if (m.isHtml) page.close(m, current?.conflict);
     if (nextMode && m.ack) {
       current = null;
       pending = false;

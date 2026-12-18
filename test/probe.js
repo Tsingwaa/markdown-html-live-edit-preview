@@ -1,6 +1,7 @@
 // Injected only by the official extension test host. No privileged API access.
 let phase = 0,
-  isolation;
+  isolation,
+  originalFrame;
 window.addEventListener("message", (e) => {
   if (
     e.source === document.querySelector("iframe")?.contentWindow &&
@@ -29,6 +30,8 @@ window.measurePreview = async function (mode) {
     math: visible(glyph),
   };
   if (frame) {
+    if (!phase) originalFrame = frame;
+    result.originalFrame = frame === originalFrame;
     const d = frame.contentDocument;
     const scripts = () =>
       document.querySelector("#tools button:nth-child(2)").click();

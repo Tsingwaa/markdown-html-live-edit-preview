@@ -39,7 +39,7 @@ for (const file of ["fonts", "katex.min.css"])
   cpSync("node_modules/katex/dist/" + file, dist + "/" + file, {
     recursive: true,
   });
-for (const file of ["editor.css"]) cpSync("src/" + file, dist + "/" + file);
+cpSync("src/editor.css", dist + "/editor.css");
 const packages = new Set(
   Object.keys(result.metafile.inputs)
     .filter((p) => p.includes("node_modules/"))

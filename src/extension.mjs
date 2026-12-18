@@ -155,7 +155,6 @@ function resolve(d, p, root) {
     };
     send({
       type: "document",
-
       source,
       version,
       ranges,
@@ -262,9 +261,8 @@ function resolve(d, p, root) {
     }
     if (m.type === "commit") return refresh(true);
     if (text) return;
-    const ranges = [];
-    const output = render(isHtml ? d.getText() : m.value, ranges, [], {});
-    send({ type: "draft", seq: m.seq, output, ranges });
+    const output = render(isHtml ? d.getText() : m.value, [], [], {});
+    send({ type: "draft", seq: m.seq, output });
   }
   const listeners = [
     w.onDidReceiveMessage((m) => {

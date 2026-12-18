@@ -29,6 +29,20 @@ export function htmlPage(main, select, openLink) {
     }
     d.addEventListener("scroll", position, true);
     d.defaultView.addEventListener("resize", position);
+    // A click in the child must select the next node before the parent's
+    // blur handler commits and closes the previous input.
+    d.addEventListener(
+      "mousedown",
+      (e) => {
+        if (
+          mode === "edit" &&
+          e.button === 0 &&
+          e.target.closest("[data-mdhtml-id]")
+        )
+          e.preventDefault();
+      },
+      true,
+    );
     d.addEventListener("submit", (e) => e.preventDefault(), true);
     d.addEventListener("auxclick", (e) => e.preventDefault(), true);
     d.addEventListener(
@@ -168,7 +182,20 @@ export function htmlPage(main, select, openLink) {
     if (text) input.select();
     return input;
   }
-  function close() {
+  function close(message, conflict) {
+    // For a confirmed plain-text edit the node already holds the exact
+    // decoded result. Keep the live frame, including scroll and details state.
+    if (overlay?.range) {
+      const text = message.texts?.[overlay.id];
+      if (
+        !conflict &&
+        message.ack &&
+        text &&
+        text.value === overlay.range.startContainer.data
+      )
+        output = message.output;
+      else output = null;
+    }
     overlay?.input.remove();
     overlay = null;
   }
