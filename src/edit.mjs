@@ -1,6 +1,7 @@
 function write(input, from, to, text, start, end = start) {
+  const direction = input.selectionDirection;
   input.setRangeText(text, from, to, "end");
-  input.setSelectionRange(start, end);
+  input.setSelectionRange(start, end, direction);
   input.dispatchEvent(new InputEvent("input", { bubbles: true }));
 }
 

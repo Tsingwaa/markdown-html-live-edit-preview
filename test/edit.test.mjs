@@ -146,3 +146,8 @@ test("indent excludes unselected next line", () => {
   assert.equal(run("\nnext", 0, 0, "Tab", o).value, "  \nnext");
   assert.equal(run("abc", 0, 1, "Tab").handled, false);
 });
+
+test("formatting preserves backward selection", () => {
+  const r = run("abc", 0, 3, "b", { direction: "backward" });
+  assert.deepEqual([r.start, r.end, r.direction], [2, 5, "backward"]);
+});
