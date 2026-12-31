@@ -563,8 +563,9 @@ export function markdown(source, add, image, link, meta = null) {
     ) {
       const firstInline = tokens[idx + 2];
       const firstChild = firstInline.children[0];
+      const marker = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\](?=[ \t\n]|$)/i;
       const alertMatch =
-        firstChild?.type === "text"
+        firstChild?.type === "text" && marker.test(firstInline.content)
           ? /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\](?:[ \t]*$|[ \t]+)/i.exec(
               firstChild.content,
             )

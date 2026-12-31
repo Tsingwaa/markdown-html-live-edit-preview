@@ -63,3 +63,14 @@ test("empty YAML frontmatter remains editable and keeps following offsets", () =
     assert.match(output, /<p data-edit="1">after<\/p>/);
   }
 });
+
+test("escaped and entity-encoded GitHub alert markers stay literal", () => {
+  const { output, parts } = preview(
+    "> \\[!NOTE] escaped\n\n> &#91;!TIP] entity\n\n> [!WARNING] actual",
+  );
+  assert.equal(output.match(/class="markdown-alert /g)?.length, 1);
+  assert.match(output, /\[!NOTE\] escaped/);
+  assert.match(output, /\[!TIP\] entity/);
+  assert.match(output, /markdown-alert-warning/);
+  assert.deepEqual(parts, ["> \\[!NOTE] escaped", "> &#91;!TIP] entity", "> [!WARNING] actual"]);
+});
