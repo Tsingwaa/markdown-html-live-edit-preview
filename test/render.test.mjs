@@ -87,7 +87,7 @@ test("fenced code highlights with copy button and mermaid renders container", ()
   assert.match(output, /class="copy-code"/);
   assert.match(output, /hljs-keyword/);
   assert.match(output, /class="mermaid-block"/);
-  assert.match(output, /<pre class="mermaid">graph LR/);
+  assert.match(output, /<pre class="mermaid-source">graph LR/);
   assert.equal(parts.length, 2);
 });
 

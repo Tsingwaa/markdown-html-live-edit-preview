@@ -651,7 +651,7 @@ export function markdown(source, add, image, link, meta = null) {
           t.content = formula(t.content, true, id);
         } else if (info === "mermaid") {
           t.type = "html_block";
-          t.content = `<div class="mermaid-block" data-edit="${id}"><pre class="mermaid">${escape(t.content.trim())}</pre></div>\n`;
+          t.content = `<div class="mermaid-block" data-edit="${id}"><pre class="mermaid-source">${escape(t.content.trim())}</pre></div>\n`;
         } else {
           const { lang, html: highlighted } = highlightCode(t.content, t.info);
           const langClass = lang ? ` language-${escape(lang)}` : "";
@@ -675,7 +675,7 @@ export function markdown(source, add, image, link, meta = null) {
         t.content = formula(t.content, true, t.map ? span(t) : -1);
       } else if (info === "mermaid") {
         t.type = "html_block";
-        t.content = `<div class="mermaid-block"><pre class="mermaid">${escape(t.content.trim())}</pre></div>\n`;
+        t.content = `<div class="mermaid-block"><pre class="mermaid-source">${escape(t.content.trim())}</pre></div>\n`;
       } else {
         const { lang, html: highlighted } = highlightCode(t.content, t.info);
         const langClass = lang ? ` language-${escape(lang)}` : "";

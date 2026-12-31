@@ -21,6 +21,7 @@ Hidden previews release their Webview and rendering snapshot. Returning rebuilds
 
 ### Markdown features
 
+- **Tables** — Short labels and dates keep their natural width up to 10em. Longer columns share the remaining space and wrap. On narrow screens, scroll horizontally within the table. The same sizing applies to plain HTML tables without author layout rules.
 - **Preview / Edit & Outline** — Toggle between live editing and read-only preview from the top toolbar. Open **Outline** to jump to headings (with globally unique ASCII and CJK slug IDs).
 - **Rich offline rendering** — Supports KaTeX math (`$…$`, `$$…$$`, `\(…\)`, `\[…\]`, and `math` fences), lazy-loaded Mermaid diagrams (CSP-nonce protected), `highlight.js` syntax highlighting with copy buttons, interactive GFM task list checkboxes (`- [ ]` / `- [x]`, including inside blockquotes; disabled in Preview), GitHub alerts (`[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`), collapsible YAML frontmatter preserving exact line offsets, and footnotes with internal anchor jumps.
 - **Safe embedded HTML** — Supports `<details>`/`<summary>` (standalone or split across Markdown blocks), safe formatting tags, static inline `<svg>`, and base64/local images while stripping scripts, event handlers, active tags, and internal editor attributes. Unknown JSX tags are escaped as literal text so `.mdx` content stays visible and never executes.
@@ -67,6 +68,7 @@ The extension does not upload documents.
 
 ### Markdown 能力
 
+- **表格列宽**会优先保留短标签、姓名和日期的单行宽度，最多预留 10em。长列共享剩余空间，窗口过窄时可在表格内横向滚动。无自定义布局的 HTML 表格也使用这套规则。
 - **预览 / 编辑切换与大纲**：顶栏支持切换实时编辑与只读预览；有标题时可通过 **Outline** 侧边抽屉快速跳转（兼容中英文与重名标题 ID）。
 - **离线富文本渲染**：支持 KaTeX 公式（`$…$`、`$$…$$`、`\(…\)`、`\[…\]` 与 `math` 代码块）、按需加载的 Mermaid 图表（CSP nonce 保护）、`highlight.js` 代码高亮与一键复制、可点击切换的 GFM 任务列表（含引用块内任务，Preview 模式禁用）、GitHub 提示块（`[!NOTE]`、`[!TIP]`、`[!IMPORTANT]`、`[!WARNING]`、`[!CAUTION]`）、保留精确偏移的可折叠 YAML Frontmatter，以及脚注锚点跳转。
 - **安全内嵌 HTML**：支持独立或跨段落拆分的 `<details>`/`<summary>`、常见排版标签、静态内联 `<svg>` 及本地/Base64 图片，自动过滤脚本、事件属性、危险标签与内部编辑属性；未知 JSX 标签按纯文本转义展示，不执行。

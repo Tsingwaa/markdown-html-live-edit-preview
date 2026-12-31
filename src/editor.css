@@ -69,6 +69,7 @@ main [id] {
 }
 
 main:has(iframe) {
+  transition: none;
   max-width: none;
   padding: 0;
 }
@@ -544,7 +545,6 @@ thead th {
   color: var(--md-ink-strong);
   font-weight: 600;
   border-bottom: 2px solid var(--md-border-strong);
-  white-space: nowrap;
 }
 
 tbody tr:nth-child(even) {

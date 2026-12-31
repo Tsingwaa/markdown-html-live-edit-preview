@@ -1,3 +1,4 @@
+import { prepareTables } from "./tables.mjs";
 import { htmlPage, textHit } from "./page.mjs";
 (() => {
   const api = acquireVsCodeApi(),
@@ -21,8 +22,9 @@ import { htmlPage, textHit } from "./page.mjs";
     document.head.append(link);
   }
 
+  // Keep source out of Mermaid’s automatic .mermaid scan until we render it.
   function loadMermaid(container) {
-    if (!mermaidJs || !container?.querySelector(".mermaid")) return;
+    if (!mermaidJs || !container?.querySelector("pre.mermaid-source")) return;
     if (!mermaidReady) {
       mermaidReady = new Promise((resolve) => {
         if (window.mermaid) return resolve(window.mermaid);
@@ -38,7 +40,7 @@ import { htmlPage, textHit } from "./page.mjs";
   }
 
   async function renderMermaid(container) {
-    const blocks = [...(container?.querySelectorAll(".mermaid") ?? [])];
+    const blocks = [...(container?.querySelectorAll("pre.mermaid-source") ?? [])];
     if (!blocks.length) return;
     const mermaid = await loadMermaid(container);
     if (!mermaid) return;
@@ -503,7 +505,8 @@ import { htmlPage, textHit } from "./page.mjs";
     }
     box.append(input, draft);
     target.replaceWith(box);
-    draft.innerHTML = target.innerHTML;
+    if (target.localName === "table") draft.append(target);
+    else draft.innerHTML = target.innerHTML;
     function update() {
       if (inline)
         input.style.width =
@@ -684,6 +687,7 @@ import { htmlPage, textHit } from "./page.mjs";
         else {
           loadMath(m.output);
           current.draft.innerHTML = m.output;
+          prepareTables(current.draft);
           renderMermaid(current.draft);
         }
       }
@@ -859,6 +863,7 @@ import { htmlPage, textHit } from "./page.mjs";
 
     loadMath(m.output);
     main.innerHTML = m.output;
+    prepareTables(main);
     if (m.mode !== "edit" || checkTicket) {
       for (const cb of main.querySelectorAll(".task-checkbox"))
         cb.disabled = true;

@@ -294,6 +294,21 @@ exports.run = async () => {
   const jumpTargetMd = path.join(linksDir, "jump-target.md");
   fs.writeFileSync(jumpTargetMd, "# Line1\nLine2 target\nLine3\n");
 
+  const tableFile = path.join(linksDir, "table.md");
+  fs.writeFileSync(
+    tableFile,
+    "# Table Suite\n\n| 名称 | Date | 说明 |\n|---|---|---|\n" +
+      "| 数据同步 | 2026-12-31 | " + "description".repeat(30) + " |\n",
+  );
+  const tableUri = v.Uri.file(tableFile);
+  await v.commands.executeCommand("vscode.open", tableUri, { preview: false });
+  await waitFor("table layout", () => api.panel(tableUri)?.receipts.length);
+  const table = api.panel(tableUri).receipts[0];
+  assert.deepEqual(table.lines.slice(0, 2), [1, 1]);
+  assert.ok(table.lines[2] > 1);
+  assert.ok(table.fits && table.scrolls && table.expands);
+  await v.commands.executeCommand("workbench.action.closeActiveEditor");
+
   const taskFile = path.join(linksDir, "task.md");
   fs.writeFileSync(taskFile, "# Task Suite\n\n- [ ] Check me\n");
   const taskUri = v.Uri.file(taskFile);

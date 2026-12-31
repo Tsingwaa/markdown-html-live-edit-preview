@@ -45,6 +45,26 @@ window.measurePreview = async function (mode) {
     !!node.getBoundingClientRect().width &&
     getComputedStyle(node).visibility === "visible";
   const heading = main.querySelector("h1");
+  if (heading?.textContent === "Table Suite") {
+    const wrap = main.querySelector(".table-wrap");
+    const cells = [...wrap.querySelectorAll("td")];
+    wrap.style.width = "520px";
+    const lines = cells.map((cell) => {
+      const range = document.createRange();
+      range.selectNodeContents(cell.querySelector("[data-mdhtml-cell]"));
+      return range.getClientRects().length;
+    });
+    const widths = cells.map((cell) => cell.offsetWidth);
+    const fits = wrap.scrollWidth === wrap.clientWidth;
+    wrap.style.width = "240px";
+    return {
+      lines,
+      fits,
+      expands: widths[2] > widths[0] && widths[2] > widths[1],
+      scrolls: wrap.scrollWidth > wrap.clientWidth &&
+        cells[0].offsetWidth >= widths[0] - 2,
+    };
+  }
   if (heading?.textContent === "Task Suite") {
     if (mode !== "edit") {
       document.querySelector("#tools button").click();

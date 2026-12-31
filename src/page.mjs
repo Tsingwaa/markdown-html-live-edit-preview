@@ -1,3 +1,5 @@
+import { contentNodes, prepareTables } from "./tables.mjs";
+
 // Both static modes share one script-free document. Never relax the sandbox
 // of a live frame when starting or stopping explicitly trusted scripts.
 const BASE_HTML_POLISH = `
@@ -60,6 +62,7 @@ const UNSTYLED_HTML_DEFAULTS = `
   background: #f8fafc;
   color: #475569;
 }
+:where(.table-wrap) { overflow-x: auto; }
 :where(table) {
   border-collapse: collapse;
   width: 100%;
@@ -119,6 +122,7 @@ function injectPolish(d) {
     ? BASE_HTML_POLISH
     : BASE_HTML_POLISH + UNSTYLED_HTML_DEFAULTS;
   d.head.append(style);
+  if (!hasAuthorStyle) prepareTables(d);
 }
 
 function expandDetails(el) {
@@ -438,7 +442,7 @@ export function htmlPage(
     input.value = value;
     overlay = { input, id };
     if (text) {
-      const node = el.childNodes[text.index];
+      const node = contentNodes(el)[text.index];
       const range = el.ownerDocument.createRange();
       overlay.range = range;
       const computed = el.ownerDocument.defaultView.getComputedStyle(el);
@@ -506,10 +510,11 @@ export function htmlPage(
 
 export function textHit(el, caret, texts) {
   const parent = Number(el.dataset.mdhtmlId);
+  const nodes = contentNodes(el);
   for (const [id, text] of Object.entries(texts)) {
     if (text.parent !== parent) continue;
-    const node = el.childNodes[text.index];
+    const node = nodes[text.index];
     if (node?.nodeType !== 3 || node.data !== text.value) continue;
-    if (node === caret || el.childNodes.length === 1) return Number(id);
+    if (node === caret || nodes.length === 1) return Number(id);
   }
 }

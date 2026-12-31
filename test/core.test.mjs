@@ -91,6 +91,7 @@ test("toggle is exposed in both real file editors and previews, outside diffs", 
     );
     assert.ok(when.includes("activeCustomEditorId == mdhtmleditor.preview"));
     assert.ok(when.includes("!isInDiffEditor"));
+    assert.ok(when.includes("resourceScheme == vscode-remote"));
   }
 });
 

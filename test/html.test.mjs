@@ -210,3 +210,18 @@ test("SVG strips internal editor data attributes", () => {
     assert.equal(rect.getAttribute(attr), null);
   assert.equal(rect.getAttribute("data-safe"), "ok");
 });
+
+test("table sizing keeps mixed HTML text offsets and author widths intact", async () => {
+  const { prepareTables } = await import("../src/tables.mjs");
+  const source = '<table><tr><td>A &amp; B <b>姓名</b> 后缀</td></tr></table>' +
+    '<table><tr><td width="100">custom</td></tr></table>';
+  const { document, texts, ranges } = inspect(source);
+  prepareTables(document);
+  const cell = document.querySelector("td");
+  const block = cell.querySelector("[data-mdhtml-cell]");
+  const id = textHit(cell, block.lastChild, texts);
+  assert.equal(source.slice(...ranges[id]), "后缀");
+  assert.equal(textHit(cell, null, texts), undefined);
+  assert.equal(document.querySelectorAll(".table-wrap").length, 1);
+  assert.equal(document.querySelector("[width]").firstElementChild, null);
+});

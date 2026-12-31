@@ -545,3 +545,20 @@ test("HTML page injects zero-specificity polish separately for styled and unstyl
     }
   }
 });
+
+test("Markdown tables keep their structure and sizing during block edits", () => {
+  const { document, send, window, messages } = setup();
+  const source = "| 项目 |\n| --- |\n| 短行 |";
+  const output = '<div class="table-wrap"><table data-edit="0"><tbody>' +
+    '<tr><td style="text-align:left">短行</td></tr></tbody></table></div>';
+  send({ source, ranges: [[0, source.length]], output });
+  document.querySelector("td [data-mdhtml-cell]").click();
+  const input = document.querySelector("textarea");
+  assert.equal(input.value, source);
+  assert.ok(document.querySelector(".draft table td [data-mdhtml-cell]"));
+  input.dispatchEvent(new window.InputEvent("input", { bubbles: true }));
+  send({ type: "draft", seq: messages.at(-1).seq, output });
+  assert.ok(document.querySelector(".draft table td [data-mdhtml-cell]"));
+  assert.equal(document.activeElement, input);
+  window.close();
+});

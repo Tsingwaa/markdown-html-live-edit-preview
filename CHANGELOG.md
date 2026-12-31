@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.4
+
+- Keep short cells on one line in Markdown and plain HTML tables. Wrap long text and scroll wide tables horizontally.
+- Enable the source toggle and preview save shortcuts for remote files in the web IDE.
+- Keep HTML preview dimensions stable while switching modes.
+- Fix Mermaid diagrams being rendered twice on first load in browser Webviews.
+
 ## 1.4.3
 
 - Open both Markdown and HTML in read-only **Preview** mode by default. Click **✎ Edit** in the top toolbar to enter live inline editing; returning from Source restores Edit mode for both formats.
