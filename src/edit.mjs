@@ -130,6 +130,14 @@ export function editShortcut(input, event) {
     });
     return true;
   }
+  if (mod && event.shiftKey && key === "c") {
+    const task = /^(\s*(?:[-+*]|\d{1,9}[.)])[ \t]+)\[([ xX])\](?=[ \t]|$)/;
+    const { lines } = selectedLines(input);
+    if (!lines.some(line => task.test(line))) return false;
+    const check = lines.some(line => task.exec(line)?.[2] === " ");
+    formatLines(input, rows => rows.map(line => line.replace(task, "$1[" + (check ? "x" : " ") + "]")));
+    return true;
+  }
   return false; // unbound
 }
 

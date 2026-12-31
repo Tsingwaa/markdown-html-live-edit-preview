@@ -97,3 +97,9 @@ test("toggle task list preserving existing state", () => {
   assert.equal(run("- [x] a\nb", 0, 9, "(", o).value, "- [x] a\n- [ ] b");
   assert.equal(run("- [X] a", 0, 7, "(", o).value, "a");
 });
+
+test("batch toggle task completion", () => {
+  const r = run("- [x] a\n- [ ] b\nother", 0, 20, "c", { shiftKey: true });
+  assert.equal(r.value, "- [x] a\n- [x] b\nother");
+  assert.equal(run("text", 0, 4, "c", { shiftKey: true }).handled, false);
+});
