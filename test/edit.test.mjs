@@ -42,3 +42,9 @@ test("preserve code edge characters", () => {
   assert.equal(run("`x`", 0, 3, "e").value, "`` `x` ``");
   assert.equal(run(" x ", 0, 3, "e").value, "`  x  `");
 });
+
+test("toggle strikethrough", () => {
+  const o = { shiftKey: true };
+  assert.equal(run("old", 0, 3, "x", o).value, "~~old~~");
+  assert.equal(run("~~old~~", 2, 5, "x", o).value, "old");
+});

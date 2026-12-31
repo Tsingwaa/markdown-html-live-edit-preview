@@ -13,7 +13,7 @@ function inlineFormat(input, mark) {
   }
   const italicBoundary = mark === "*" && value[start - 2] !== "*" && value[end + 1] !== "*";
   const codeBoundary = mark === "`" && value[start - 2] !== "`" && value[end + 1] !== "`";
-  if ((mark === "**" || italicBoundary || codeBoundary) && value.slice(0, start).endsWith(mark) && value.slice(end).startsWith(mark)) {
+  if ((mark === "**" || mark === "~~" || italicBoundary || codeBoundary) && value.slice(0, start).endsWith(mark) && value.slice(end).startsWith(mark)) {
     write(input, start - mark.length, end + mark.length, selected, start - mark.length, end - mark.length);
     return;
   }
@@ -34,6 +34,10 @@ export function editShortcut(input, event) {
   const marks = { b: "**", i: "*", e: "`" };
   if (mod && !event.shiftKey && Object.hasOwn(marks, key)) {
     inlineFormat(input, marks[key]);
+    return true;
+  }
+  if (mod && event.shiftKey && key === "x") {
+    inlineFormat(input, "~~");
     return true;
   }
   return false; // unbound
