@@ -29,6 +29,10 @@ exports.run = async () => {
   const ext = v.extensions.getExtension("Tsingwaa.mdhtmleditor");
   const api = await ext.activate();
   const dir = fs.mkdtempSync(path.join(__dirname, "../.vscode-test/fixture-"));
+  fs.writeFileSync(
+    path.join(dir, "local image.svg"),
+    '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="20"><circle cx="10" cy="10" r="8"/></svg>',
+  );
   const formatter = v.languages.registerDocumentFormattingEditProvider(
     { scheme: "file", pattern: "**/*.md" },
     {
@@ -62,12 +66,15 @@ exports.run = async () => {
     const first = receipts[0];
     assert.ok(!first.error, first.error);
     if (name === "test.md") {
+      assert.equal(first.mode, "preview");
       assert.equal(first.heading, "Live Preview 131");
       assert.ok(first.math && first.font && first.mathCss);
-      assert.equal(first.selected, "$x_i^2$");
+      await waitFor("Markdown switched to edit", () => receipts.length >= 2);
+      assert.equal(receipts[1].mode, "edit");
+      assert.equal(receipts[1].selected, "$x_i^2$");
       await waitFor(
         "formula edit rendered after Escape",
-        () => receipts.length >= 2,
+        () => receipts.length >= 3,
       );
       const doc = await v.workspace.openTextDocument(uri);
       assert.equal(doc.getText(), "# Live Preview 131\n\n$y_i^2$");
@@ -116,6 +123,8 @@ exports.run = async () => {
         !require.cache[path.join(ext.extensionPath, "dist", "markdown.cjs")],
       );
       const { metrics } = first;
+      assert.equal(metrics.diagram, true);
+      assert.equal(metrics.image, 32);
       assert.equal(metrics.font, "19px");
       assert.equal(metrics.color, "rgb(22, 54, 108)");
       assert.equal(metrics.grid, "grid");
@@ -189,8 +198,49 @@ exports.run = async () => {
     );
     await new Promise((r) => setTimeout(r, 400));
     assert.equal(v.window.activeTextEditor?.document.uri.fsPath, file);
+    if (name === "test.qMd") {
+      await v.window.activeTextEditor.edit((builder) =>
+        builder.insert(new v.Position(0, 5), " draft"),
+      );
+      assert.equal(v.window.activeTextEditor.document.getText(), "Hello draft");
+      assert.ok(v.window.activeTextEditor.document.isDirty);
+    }
     await v.commands.executeCommand("mdhtmleditor.toggle");
     await waitFor(name + " preview", custom);
+    if (name === "test.HTML") {
+      await waitFor(
+        "restored HTML editor",
+        () => api.panel(uri)?.receipts.length,
+      );
+      assert.equal(api.panel(uri).receipts[0].mode, "edit");
+    }
+    if (name === "test.qMd") {
+      await waitFor(
+        "unsaved source in preview",
+        () => api.panel(uri)?.receipts.length,
+      );
+      assert.equal(api.panel(uri).receipts[0].text, "Hello draft");
+      assert.equal(fs.readFileSync(file, "utf8"), "Hello");
+      await v.commands.executeCommand("mdhtmleditor.toggle");
+      await waitFor(
+        "draft back in source",
+        () => v.window.activeTextEditor?.document.getText() === "Hello draft",
+      );
+      await v.commands.executeCommand("mdhtmleditor.toggle");
+      await waitFor(
+        "draft back in preview",
+        (t) => custom(t) && api.panel(uri),
+      );
+      assert.ok(await v.commands.executeCommand("mdhtmleditor.save"));
+      assert.equal(fs.readFileSync(file, "utf8"), "Hello draft");
+      await waitFor(
+        "saved pair collapsed",
+        () =>
+          v.window.tabGroups.activeTabGroup.tabs.filter(
+            (t) => t.input?.uri?.fsPath === file,
+          ).length === 1,
+      );
+    }
     assert.equal(
       v.window.tabGroups.activeTabGroup.tabs.filter(
         (t) => t.input?.uri?.fsPath === file,
@@ -210,10 +260,160 @@ exports.run = async () => {
   assert.equal(editor.document.getText(), "formatted changedinitial");
   formatter.dispose();
   await v.commands.executeCommand("workbench.action.closeActiveEditor");
-  const forced = v.Uri.file(path.join(dir, "test.md"));
-  await v.commands.executeCommand("vscode.openWith", forced, "default");
-  await waitFor(
-    "forced text redirect",
-    (t) => t instanceof v.TabInputCustom && t.uri.fsPath === forced.fsPath,
+  for (const name of ["linked.md", "linked.html"]) {
+    const forced = v.Uri.file(path.join(dir, name));
+    fs.writeFileSync(forced.fsPath, name.endsWith(".md") ? "Link" : fixture);
+    const custom = (t) =>
+      t instanceof v.TabInputCustom &&
+      t.viewType.endsWith("mdhtmleditor.preview") &&
+      t.uri.fsPath === forced.fsPath;
+    await v.commands.executeCommand("vscode.openWith", forced, "default");
+    await waitFor(name + " forced text redirect", custom);
+    await v.commands.executeCommand("workbench.action.closeActiveEditor");
+    await v.window.showTextDocument(forced, {
+      selection: new v.Range(0, 0, 0, 1),
+      preserveFocus: true,
+    });
+    await waitFor(name + " sidebar text link", custom);
+    await v.commands.executeCommand("workbench.action.closeActiveEditor");
+  }
+
+  // v1.4.0 link navigation, parent-dir image, broken link recovery & task checkbox tests.
+  const subDir = path.join(dir, "sub");
+  const linksDir = path.join(dir, "links");
+  fs.mkdirSync(subDir, { recursive: true });
+  fs.mkdirSync(linksDir, { recursive: true });
+  const targetMd = path.join(subDir, "target.md");
+  fs.writeFileSync(targetMd, "# Target Heading\n\nReached target.\n");
+  fs.writeFileSync(
+    path.join(subDir, "parent-img.svg"),
+    '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="20"><circle cx="10" cy="10" r="8"/></svg>',
   );
+  const codeTxt = path.join(linksDir, "code.txt");
+  fs.writeFileSync(codeTxt, "line1\nline2\nline3\n");
+  const jumpTargetMd = path.join(linksDir, "jump-target.md");
+  fs.writeFileSync(jumpTargetMd, "# Line1\nLine2 target\nLine3\n");
+
+  const tableFile = path.join(linksDir, "table.md");
+  fs.writeFileSync(
+    tableFile,
+    "# Table Suite\n\n| 名称 | Date | 说明 |\n|---|---|---|\n" +
+      "| 数据同步 | 2026-12-31 | " + "description".repeat(30) + " |\n",
+  );
+  const tableUri = v.Uri.file(tableFile);
+  await v.commands.executeCommand("vscode.open", tableUri, { preview: false });
+  await waitFor("table layout", () => api.panel(tableUri)?.receipts.length);
+  const table = api.panel(tableUri).receipts[0];
+  assert.deepEqual(table.lines.slice(0, 2), [1, 1]);
+  assert.ok(table.lines[2] > 1);
+  assert.ok(table.fits && table.scrolls && table.expands);
+  await v.commands.executeCommand("workbench.action.closeActiveEditor");
+
+  const taskFile = path.join(linksDir, "task.md");
+  fs.writeFileSync(taskFile, "# Task Suite\n\n- [ ] Check me\n");
+  const taskUri = v.Uri.file(taskFile);
+  await v.commands.executeCommand("vscode.open", taskUri, { preview: false });
+  await waitFor("task open", (t) => t?.uri?.fsPath === taskFile);
+  const taskDoc = await v.workspace.openTextDocument(taskUri);
+  await waitFor("task toggled", () => taskDoc.getText().includes("- [x] Check me"));
+  await v.commands.executeCommand("workbench.action.revertAndCloseActiveEditor");
+
+  const brokenFile = path.join(linksDir, "broken.md");
+  fs.writeFileSync(brokenFile, "# Broken Suite\n\n[Missing](./missing.md)\n");
+  const brokenUri = v.Uri.file(brokenFile);
+  await v.commands.executeCommand("vscode.open", brokenUri, { preview: false });
+  await waitFor(
+    "broken link clicked",
+    () => api.panel(brokenUri)?.receipts.length,
+  );
+  assert.equal(api.panel(brokenUri).receipts[0].clicked, true);
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(await api.panel(brokenUri).flush(), true);
+  await v.commands.executeCommand("workbench.action.closeActiveEditor");
+
+  const parentFile = path.join(linksDir, "parent.md");
+  fs.writeFileSync(
+    parentFile,
+    "# Parent Suite\n\n![Up](../sub/parent-img.svg)\n\n[Open](../sub/target.md)\n",
+  );
+  const parentUri = v.Uri.file(parentFile);
+  await v.commands.executeCommand("vscode.open", parentUri, { preview: false });
+  await waitFor(
+    "parent target opened in preview",
+    (t) =>
+      t instanceof v.TabInputCustom &&
+      t.viewType.endsWith("mdhtmleditor.preview") &&
+      t.uri.fsPath === targetMd,
+  );
+  await v.commands.executeCommand("workbench.action.closeActiveEditor");
+  await v.commands.executeCommand("workbench.action.closeActiveEditor");
+
+  const jumpFile = path.join(linksDir, "jump.md");
+  fs.writeFileSync(
+    jumpFile,
+    `# Jump Suite\n\n[Code](${v.Uri.file(codeTxt).toString()}#L2)\n`,
+  );
+  await v.commands.executeCommand("vscode.open", v.Uri.file(jumpFile), {
+    preview: false,
+  });
+  await waitFor(
+    "jump to code.txt#L2",
+    (t) =>
+      t instanceof v.TabInputText &&
+      t.uri.fsPath === codeTxt &&
+      v.window.activeTextEditor?.document.uri.fsPath === codeTxt &&
+      v.window.activeTextEditor.selection.active.line === 1,
+  );
+  assert.equal(v.window.activeTextEditor?.selection.active.line, 1);
+  await v.commands.executeCommand("workbench.action.closeActiveEditor");
+  await v.commands.executeCommand("workbench.action.closeActiveEditor");
+
+  const jumpMdFile = path.join(linksDir, "jump-md.md");
+  fs.writeFileSync(
+    jumpMdFile,
+    `# JumpMD Suite\n\n[Target](${v.Uri.file(jumpTargetMd).toString()}#L2)\n`,
+  );
+  await v.commands.executeCommand("vscode.open", v.Uri.file(jumpMdFile), {
+    preview: false,
+  });
+  await waitFor(
+    "jump to jump-target.md#L2",
+    (t) =>
+      t instanceof v.TabInputText &&
+      t.uri.fsPath === jumpTargetMd &&
+      v.window.activeTextEditor?.document.uri.fsPath === jumpTargetMd &&
+      v.window.activeTextEditor.selection.active.line === 1,
+  );
+  await new Promise((r) => setTimeout(r, 400));
+  assert.ok(
+    v.window.tabGroups.activeTabGroup.activeTab?.input instanceof v.TabInputText,
+  );
+  assert.equal(v.window.activeTextEditor?.selection.active.line, 1);
+  await v.commands.executeCommand("workbench.action.closeActiveEditor");
+  await v.commands.executeCommand("workbench.action.closeActiveEditor");
+
+  // Tall document Outline click-to-jump must actually scroll down and stay down.
+  const outlineFile = path.join(linksDir, "outline.md");
+  const filler = Array.from(
+    { length: 40 },
+    (_, i) => `Paragraph ${i + 1} with enough spacing to push the target heading far below the viewport.`,
+  ).join("\n\n");
+  fs.writeFileSync(
+    outlineFile,
+    `# Outline Suite\n\n${filler}\n\n## Bottom Target\n\n${filler}\n`,
+  );
+  const outlineUri = v.Uri.file(outlineFile);
+  await v.commands.executeCommand("vscode.open", outlineUri, { preview: false });
+  await waitFor(
+    "outline scroll receipt",
+    () => api.panel(outlineUri)?.receipts.length,
+  );
+  const outlineReceipt = api.panel(outlineUri).receipts[0];
+  assert.equal(outlineReceipt.suite, "outline");
+  assert.ok(
+    outlineReceipt.scrollY > 100,
+    `Expected scrollY > 100 after Outline click, got ${outlineReceipt.scrollY}`,
+  );
+  assert.equal(outlineReceipt.activeText, "Bottom Target");
+  await v.commands.executeCommand("workbench.action.closeActiveEditor");
 };

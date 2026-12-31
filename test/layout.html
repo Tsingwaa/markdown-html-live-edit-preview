@@ -20,6 +20,12 @@ th { position:sticky;top:0; background:white; }
 <tr><td>Cost <strong id="label" data-role="amount">旧值</strong> total</td><td id="digit">123</td></tr>
 <tr><td>after</td><td>400</td></tr><tr><td>last</td><td>500</td></tr></tbody></table></div>
 </section><aside id="other">Unchanged</aside></div>
+<svg viewBox="0 0 150 40" width="150" height="40" onload="alert('unexpected')">
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10Z"/></marker></defs>
+<text x="4" y="20">Model</text>
+<path id="edge" d="M60 15H130" stroke="#123" marker-end="url(#arrow)"/>
+</svg>
+<img src="local%20image.svg" alt="Local chart">
 <script>
 document.body.dataset.ran='yes'
 let isolated=false

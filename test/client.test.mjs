@@ -6,7 +6,7 @@ const code = readFileSync("dist/client.js", "utf8");
 function setup(state = {}) {
   const messages = [];
   const { window } = new JSDOM(
-    '<nav id="tools"></nav><main></main><script data-secret="token">' +
+    '<nav id="tools"></nav><aside id="toc" hidden></aside><main></main><script data-secret="token">' +
       code +
       "</script>",
     {
@@ -197,4 +197,368 @@ test("only the most recent unconfirmed edit survives suspension; no automatic re
   assert.equal(c.document.querySelector("textarea"), null);
   assert.equal(c.messages.length, 1);
   c.window.close();
+});
+
+test("only resolved images are loaded, shared and released when the HTML changes", async () => {
+  const { document, window, send } = setup();
+  const loaded = [],
+    revoked = [];
+  window.URL.createObjectURL = () => "blob:chart";
+  window.URL.revokeObjectURL = (url) => revoked.push(url);
+  window.fetch = async (url) => {
+    loaded.push(url);
+    return { ok: true, blob: async () => new window.Blob() };
+  };
+  const url = "https://file%2B.vscode-resource.vscode-cdn.net/a%20b.svg";
+  const message = {
+    isHtml: true,
+    mode: "preview",
+    images: [url],
+    output: `<img src="${url}" alt="x > y"><img src="${url}"><img src="https://example.invalid/blocked">`,
+  };
+  send(message);
+  await new Promise((resolve) => setImmediate(resolve));
+  const frame = document.querySelector("iframe");
+  assert.equal(frame.srcdoc.match(/src="blob:chart"/g)?.length, 2);
+  send({ ...message, mode: "edit" });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(document.querySelector("iframe"), frame);
+  assert.deepEqual(loaded, [url]);
+  send({ isHtml: true, images: [], output: "<p>no image</p>" });
+  assert.deepEqual(revoked, ["blob:chart"]);
+  window.close();
+});
+
+test("Markdown selection guard, links, checkbox, outline drawer, and preview toggle work cleanly", () => {
+  const { document, window, send, messages } = setup();
+  const output =
+    '<h1 id="intro" data-edit="0">Intro</h1>' +
+    '<p data-edit="1"><a href="#" data-anchor="intro">Jump</a> <a href="#" data-link="0">Local</a></p>' +
+    '<ul data-edit="2"><li class="task-list-item"><input type="checkbox" class="task-checkbox" data-check="3"> Task</li></ul>';
+  send({
+    source: "# Intro\n\n[Jump](#intro) [Local](./a.md)\n\n- [ ] Task",
+    ranges: [
+      [0, 7],
+      [9, 39],
+      [41, 51],
+      [43, 46],
+    ],
+    headings: [{ level: 1, text: "Intro", id: "intro" }],
+    output,
+  });
+
+  // Outline drawer toggle + toolbar buttons (Preview, Outline, A-, A+).
+  const buttons = [...document.querySelectorAll("#tools button")];
+  assert.deepEqual(
+    buttons.map((b) => b.textContent),
+    ["Preview", "Outline", "A-", "A+"],
+  );
+  const toc = document.querySelector("#toc");
+  assert.equal(toc.hidden, true);
+  buttons[1].click();
+  assert.equal(toc.hidden, false);
+  assert.equal(toc.querySelector("button.toc-link")?.textContent, "Intro");
+  assert.equal(toc.querySelector(".toc-count")?.textContent, "1");
+  assert.equal(document.body.classList.contains("toc-open"), true);
+
+  // Task checkbox posts toggleCheck without opening textarea and disables until exact checkAck.
+  const cb = document.querySelector(".task-checkbox");
+  cb.checked = true;
+  cb.dispatchEvent(new window.Event("change", { bubbles: true }));
+  const toggleMsg = messages.at(-1);
+  assert.equal(toggleMsg.type, "toggleCheck");
+  assert.equal(toggleMsg.id, 3);
+  assert.equal(toggleMsg.checked, true);
+  assert.ok(toggleMsg.checkTicket);
+  assert.equal(cb.disabled, true);
+  assert.equal(document.querySelector("textarea"), null);
+
+  // Unrelated external refresh must NOT clear checkTicket or allow starting a text edit.
+  send({
+    mode: "edit",
+    version: 2,
+    source: "# Intro\n\n[Jump](#intro) [Local](./a.md)\n\n- [ ] Task",
+    ranges: [
+      [0, 7],
+      [9, 39],
+      [41, 51],
+      [43, 46],
+    ],
+    output,
+  });
+  assert.equal(document.querySelector(".task-checkbox").disabled, true);
+  document.querySelector("p").click();
+  assert.equal(document.querySelector("textarea"), null);
+
+  // Matching checkAck clears checkTicket and restores editing.
+  send({
+    mode: "edit",
+    version: 2,
+    checkAck: toggleMsg.checkTicket,
+    source: "# Intro\n\n[Jump](#intro) [Local](./a.md)\n\n- [ ] Task",
+    ranges: [
+      [0, 7],
+      [9, 39],
+      [41, 51],
+      [43, 46],
+    ],
+    output,
+  });
+  assert.equal(document.querySelector(".task-checkbox").disabled, false);
+
+  // Preview mode disables task checkboxes.
+  send({
+    mode: "preview",
+    source: "# Intro\n\n- [ ] Task",
+    ranges: [
+      [0, 7],
+      [9, 19],
+      [11, 14],
+    ],
+    output,
+  });
+  assert.equal(document.querySelector(".task-checkbox").disabled, true);
+  send({
+    mode: "edit",
+    source: "# Intro\n\n[Jump](#intro) [Local](./a.md)\n\n- [ ] Task",
+    ranges: [
+      [0, 7],
+      [9, 39],
+      [41, 51],
+      [43, 46],
+    ],
+    output,
+  });
+
+  // Anchor click scrolls into view without posting link message.
+  let scrolled = false;
+  document.querySelector("#intro").scrollIntoView = () => {
+    scrolled = true;
+  };
+  document.querySelector("[data-anchor]").click();
+  assert.equal(scrolled, true);
+
+  // Text selection guard prevents editing or navigation.
+  const prevLen = messages.length;
+  window.getSelection = () => ({ isCollapsed: false });
+  document.querySelector("[data-link]").click();
+  assert.equal(messages.length, prevLen);
+  assert.equal(document.querySelector("textarea"), null);
+  window.getSelection = () => ({ isCollapsed: true });
+
+  // Normal click on local link posts link message.
+  document.querySelector("[data-link]").click();
+  assert.equal(messages.at(-1).type, "link");
+  assert.equal(messages.at(-1).id, 0);
+
+  // Alt+click on link edits enclosing block.
+  document
+    .querySelector("[data-link]")
+    .dispatchEvent(
+      new window.MouseEvent("click", { bubbles: true, altKey: true }),
+    );
+  assert.ok(document.querySelector("textarea"));
+
+  // Clicking outside main commits active edit.
+  document.body.click();
+  assert.equal(messages.at(-1).type, "commit");
+  window.close();
+});
+
+test("HTML blob replacement unescapes &amp; in src attributes", async () => {
+  const { document, window, send } = setup();
+  window.URL.createObjectURL = () => "blob:amp-img";
+  window.URL.revokeObjectURL = () => {};
+  window.fetch = async () => ({ ok: true, blob: async () => new window.Blob() });
+  const rawUrl = "https://example.local/res?a=1&b=2";
+  send({
+    isHtml: true,
+    mode: "preview",
+    images: [rawUrl],
+    output: '<img src="https://example.local/res?a=1&amp;b=2">',
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  const frame = document.querySelector("iframe");
+  assert.match(frame.srcdoc, /src="blob:amp-img"/);
+  window.close();
+});
+
+test("Markdown restores saved scroll position on initial document render", () => {
+  const scrolledTo = [];
+  const { window, send } = setup({ y: 240 });
+  window.scrollTo = (x, y) => scrolledTo.push([x, y]);
+  send({ output: "<h1 id=\"a\" data-edit=\"0\">A</h1><p data-edit=\"1\">B</p>" });
+  assert.deepEqual(scrolledTo[0], [0, 240]);
+  window.close();
+});
+
+test("Outline scopes anchor jump to main, expands details, persists open state, and adjusts font size", () => {
+  const { document, window, send, saved } = setup({ tocOpen: true, fontSize: 16 });
+  const output =
+    '<h2 id="tools" data-edit="0">Tools</h2>' +
+    '<details id="box"><summary>More</summary><h3 id="inside" data-edit="1">Inside</h3></details>';
+  send({
+    source: "## Tools\n\n<details>...</details>",
+    ranges: [
+      [0, 8],
+      [10, 32],
+    ],
+    headings: [
+      { level: 2, text: "Tools", id: "tools" },
+      { level: 3, text: "Inside", id: "inside" },
+    ],
+    output,
+  });
+
+  const toc = document.querySelector("#toc");
+  assert.equal(toc.hidden, false);
+  assert.equal(
+    document.documentElement.style.getPropertyValue("--md-font-size"),
+    "16px",
+  );
+
+  // Clicking heading "Tools" must scroll <h2 id="tools"> in main, NOT <nav id="tools">.
+  let navScrolled = false;
+  let headingScrolled = false;
+  document.querySelector("nav#tools").scrollIntoView = () => {
+    navScrolled = true;
+  };
+  document.querySelector("main h2#tools").scrollIntoView = () => {
+    headingScrolled = true;
+  };
+  const tocLinks = [...toc.querySelectorAll(".toc-link")];
+  tocLinks[0].click();
+  assert.equal(navScrolled, false);
+  assert.equal(headingScrolled, true);
+  assert.equal(tocLinks[0].classList.contains("toc-active"), true);
+
+  // Clicking heading inside a closed <details> expands it and scrolls.
+  const details = document.querySelector("details#box");
+  details.open = false;
+  let insideScrolled = false;
+  document.querySelector("#inside").scrollIntoView = () => {
+    insideScrolled = true;
+  };
+  tocLinks[1].click();
+  assert.equal(details.open, true);
+  assert.equal(insideScrolled, true);
+
+  // A+ increases reading font size and persists it.
+  const plusBtn = [...document.querySelectorAll("#tools button")].find(
+    (b) => b.textContent === "A+",
+  );
+  plusBtn.click();
+  assert.equal(
+    document.documentElement.style.getPropertyValue("--md-font-size"),
+    "17px",
+  );
+  assert.equal(saved().fontSize, 17);
+
+  // Closing via toc-close persists tocOpen=false.
+  toc.querySelector(".toc-close").click();
+  assert.equal(toc.hidden, true);
+  assert.equal(saved().tocOpen, false);
+  window.close();
+});
+
+test("Outline button and anchor links do not trigger VS Code webview window scroll-to-top", () => {
+  const { document, window, send } = setup({ tocOpen: true });
+  let hostResetCalled = false;
+  // Simulate VS Code pre/index.html handleInnerClick on window.
+  window.addEventListener("click", (e) => {
+    for (const node of e.composedPath()) {
+      if (node.tagName === "A" && node.getAttribute("href") === "#") {
+        hostResetCalled = true;
+      }
+    }
+  });
+  send({
+    source: "# Top\n\n[Jump](#bottom)\n\n## Bottom",
+    ranges: [
+      [0, 5],
+      [7, 22],
+      [24, 33],
+    ],
+    headings: [
+      { level: 1, text: "Top", id: "top" },
+      { level: 2, text: "Bottom", id: "bottom" },
+    ],
+    output:
+      '<h1 id="top" data-edit="0">Top</h1>' +
+      '<p data-edit="1"><a href="#" data-anchor="bottom">Jump</a></p>' +
+      '<h2 id="bottom" data-edit="2">Bottom</h2>',
+  });
+  let bottomScrolled = 0;
+  document.querySelector("#bottom").scrollIntoView = () => {
+    bottomScrolled++;
+  };
+  document.querySelectorAll("button.toc-link")[1].click();
+  assert.equal(bottomScrolled, 1);
+  assert.equal(hostResetCalled, false);
+  document.querySelector("a[data-anchor]").click();
+  assert.equal(bottomScrolled, 2);
+  assert.equal(hostResetCalled, false);
+  window.close();
+});
+
+test("HTML page injects zero-specificity polish separately for styled and unstyled docs", async () => {
+  const { htmlPage } = await import("../src/page.mjs");
+  const { JSDOM } = await import("jsdom");
+  for (const [src, expectUnstyled] of [
+    ["<html><head></head><body><h1>Plain</h1></body></html>", true],
+    ["<html><head><style>body{color:navy}</style></head><body><h1>Styled</h1></body></html>", false],
+  ]) {
+    const { window } = new JSDOM("<main></main>");
+    const prevDoc = globalThis.document;
+    globalThis.document = window.document;
+    try {
+      const page = htmlPage(
+        window.document.querySelector("main"),
+        () => {},
+        () => {},
+        [],
+        () => {},
+      );
+      await page.show({ mode: "preview", output: src, images: [] });
+      const frame = window.document.querySelector("iframe");
+      const childDom = new JSDOM(frame.srcdoc);
+      // Simulate iframe onload attaching polish to child document.
+      Object.defineProperty(frame, "contentDocument", {
+        value: childDom.window.document,
+        configurable: true,
+      });
+      Object.defineProperty(childDom.window.document, "defaultView", {
+        value: childDom.window,
+        configurable: true,
+      });
+      frame.onload();
+      const polish = childDom.window.document.querySelector("style[data-mdhtml-polish]");
+      assert.ok(polish);
+      assert.match(polish.textContent, /:where\(body\)/);
+      assert.equal(polish.textContent.includes("max-width: 880px"), expectUnstyled);
+      assert.equal(polish.textContent.includes("color: #0f172a"), expectUnstyled);
+      assert.equal(page.headings().length, 1);
+      childDom.window.close();
+    } finally {
+      globalThis.document = prevDoc;
+      window.close();
+    }
+  }
+});
+
+test("Markdown tables keep their structure and sizing during block edits", () => {
+  const { document, send, window, messages } = setup();
+  const source = "| 项目 |\n| --- |\n| 短行 |";
+  const output = '<div class="table-wrap"><table data-edit="0"><tbody>' +
+    '<tr><td style="text-align:left">短行</td></tr></tbody></table></div>';
+  send({ source, ranges: [[0, source.length]], output });
+  document.querySelector("td [data-mdhtml-cell]").click();
+  const input = document.querySelector("textarea");
+  assert.equal(input.value, source);
+  assert.ok(document.querySelector(".draft table td [data-mdhtml-cell]"));
+  input.dispatchEvent(new window.InputEvent("input", { bubbles: true }));
+  send({ type: "draft", seq: messages.at(-1).seq, output });
+  assert.ok(document.querySelector(".draft table td [data-mdhtml-cell]"));
+  assert.equal(document.activeElement, input);
+  window.close();
 });

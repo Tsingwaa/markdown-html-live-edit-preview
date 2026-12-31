@@ -12,6 +12,51 @@ const attrs = new Set(
   ),
 );
 const structural = new Set(["html", "head", "body", "style", "title"]);
+export const svgNS = "http://www.w3.org/2000/svg";
+export const svgTags = new Set(
+  "svg g defs title desc rect circle ellipse line path polygon polyline text tspan marker linearGradient radialGradient stop clipPath filter feDropShadow fedropshadow feGaussianBlur feOffset feMerge feMergeNode feFlood feComposite mask pattern".split(
+    " ",
+  ),
+);
+const svgAttrs = new Set(
+  "id class role viewBox preserveAspectRatio x y dx dy x1 y1 x2 y2 width height rx ry r cx cy fx fy d points transform opacity fill-opacity fill-rule stroke-opacity stroke-width stroke-linecap stroke-linejoin stroke-dasharray stroke-dashoffset stroke-miterlimit vector-effect paint-order shape-rendering text-rendering font-size font-family font-weight font-style font-variant letter-spacing word-spacing white-space text-anchor text-decoration dominant-baseline alignment-baseline baseline-shift visibility display color markerWidth markerHeight markerUnits refX refY orient offset gradientUnits gradientTransform spreadMethod stop-opacity clipPathUnits stdDeviation flood-color flood-opacity in in2 result operator mode values type patternUnits patternTransform maskUnits filterUnits".split(
+    " ",
+  ),
+);
+const localRef = /^url\(#[\w.:-]+\)$/;
+
+// Only static SVG. Never pass foreignObject, scripts, links, animation,
+// arbitrary CSS or external paint servers through to the child frame.
+export function svgAttribute({ name, value, namespace }) {
+  if (name === "xmlns") return value === svgNS;
+  if (namespace) return false;
+  if (name === "fill" || name === "stroke" || name === "stop-color")
+    return (
+      localRef.test(value) ||
+      /^(?:#[\da-f]{3,8}|[a-z]+|(?:rgb|hsl)a?\([\d.,% /+-]+\))$/i.test(
+        value.trim(),
+      )
+    );
+  if (
+    ["marker-start", "marker-mid", "marker-end", "clip-path", "filter", "mask"].includes(
+      name,
+    )
+  )
+    return value === "none" || localRef.test(value);
+  return (
+    svgAttrs.has(name) ||
+    name.startsWith("aria-") ||
+    (name.startsWith("data-") &&
+      !name.startsWith("data-mdhtml-") &&
+      ![
+        "data-edit",
+        "data-link",
+        "data-anchor",
+        "data-check",
+        "data-link-blocked",
+      ].includes(name))
+  );
+}
 
 export function escapeText(value) {
   return value
@@ -38,7 +83,16 @@ function mapText(node, parent, index, source, add, texts) {
   texts[id] = { parent, index, from, to, value: node.value };
 }
 
-export function html(source, add, image, link, mode, nonce, texts = null) {
+export function html(
+  source,
+  add,
+  image,
+  link,
+  mode,
+  nonce,
+  texts = null,
+  stylesheet = null,
+) {
   const tree = parse(source, { sourceCodeLocationInfo: true });
   const run = mode === "run";
   const images = new Set();
@@ -47,9 +101,42 @@ export function html(source, add, image, link, mode, nonce, texts = null) {
       if (!n.tagName)
         return n.nodeName === "#text" || n.nodeName === "#documentType";
       const tag = n.tagName;
+      if (n.namespaceURI === svgNS) {
+        if (!svgTags.has(tag)) return false;
+        if (tag === "fedropshadow") n.nodeName = n.tagName = "feDropShadow";
+        n.attrs = n.attrs.filter(svgAttribute);
+        visit(n);
+        const loc = n.sourceCodeLocation;
+        if (!run && loc?.startTag && ["svg", "text", "tspan"].includes(tag)) {
+          const id = add(loc.startOffset, loc.endOffset);
+          n.attrs.push(attr("data-mdhtml-id", id));
+          if (texts && tag !== "svg")
+            n.childNodes.forEach((child, index) =>
+              mapText(child, id, index, source, add, texts),
+            );
+        }
+        return true;
+      }
+      const get = (name) => n.attrs.find((a) => a.name === name)?.value;
+      if (
+        tag === "link" &&
+        stylesheet &&
+        get("rel")?.trim().toLowerCase() === "stylesheet" &&
+        get("href")
+      ) {
+        const css = stylesheet(get("href"));
+        if (!css || /<\/style(?:\s|>|\/|$)/i.test(css)) return false;
+        const media = get("media");
+        n.nodeName = "style";
+        n.tagName = "style";
+        n.attrs = media ? [attr("media", media)] : [];
+        n.childNodes = [
+          { nodeName: "#text", value: css, parentNode: n },
+        ];
+        return true;
+      }
       if (blocked.has(tag) || n.namespaceURI !== "http://www.w3.org/1999/xhtml")
         return false;
-      const get = (name) => n.attrs.find((a) => a.name === name)?.value;
       if (tag === "script") {
         if (!run || get("src") !== undefined) return false;
         const type = get("type")?.trim().toLowerCase();
@@ -73,22 +160,40 @@ export function html(source, add, image, link, mode, nonce, texts = null) {
       if (tag === "input" && get("type")?.toLowerCase() === "file")
         keep.push(attr("disabled", ""));
       if (tag === "img" && get("src")) {
-        const url = image(get("src"));
-        if (url) {
-          keep.push(attr("src", url));
-          if (/^https:\/\/[^\s;'"]+$/i.test(url)) images.add(url);
+        const src = get("src");
+        if (
+          /^data:image\/(?:png|jpeg|gif|webp|avif);base64,[a-z0-9+/]+=*$/i.test(
+            src,
+          )
+        ) {
+          keep.push(attr("src", src));
+          images.add("data:");
+        } else {
+          const url = image(src);
+          if (url) {
+            keep.unshift(attr("src", url));
+            images.add("blob:");
+          }
         }
       }
       if (!run && ["textarea", "input"].includes(tag))
         keep.push(attr("readonly", ""));
-      if (!run && tag === "a" && get("href")) {
+      if (tag === "a" && get("href")) {
         const href = get("href");
-        keep.push(attr("href", "#"));
-        keep.push(
-          href.startsWith("#")
-            ? attr("data-mdhtml-anchor", href.slice(1))
-            : attr("data-mdhtml-link", link(href)),
-        );
+        if (!run) {
+          keep.push(attr("href", "#"));
+          if (!keep.some((a) => a.name === "title"))
+            keep.push(attr("title", href));
+          if (href.startsWith("#"))
+            keep.push(attr("data-mdhtml-anchor", href.slice(1)));
+          else {
+            const linkId = link(href);
+            if (linkId !== undefined)
+              keep.push(attr("data-mdhtml-link", linkId));
+          }
+        } else if (href.startsWith("#")) {
+          keep.push(attr("href", href));
+        }
       }
       const loc = n.sourceCodeLocation;
       let id;

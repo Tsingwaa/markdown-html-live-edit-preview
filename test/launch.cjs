@@ -11,6 +11,7 @@ fs.writeFileSync(
   }),
 );
 runTests({
+  vscodeExecutablePath: process.env.VSCODE_EXECUTABLE_PATH || undefined,
   extensionDevelopmentPath: require("node:path").resolve(
     ".vscode-test/extension",
   ),

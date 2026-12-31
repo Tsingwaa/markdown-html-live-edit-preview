@@ -45,9 +45,84 @@ window.measurePreview = async function (mode) {
     !!node.getBoundingClientRect().width &&
     getComputedStyle(node).visibility === "visible";
   const heading = main.querySelector("h1");
+  if (heading?.textContent === "Table Suite") {
+    const wrap = main.querySelector(".table-wrap");
+    const cells = [...wrap.querySelectorAll("td")];
+    wrap.style.width = "520px";
+    const lines = cells.map((cell) => {
+      const range = document.createRange();
+      range.selectNodeContents(cell.querySelector("[data-mdhtml-cell]"));
+      return range.getClientRects().length;
+    });
+    const widths = cells.map((cell) => cell.offsetWidth);
+    const fits = wrap.scrollWidth === wrap.clientWidth;
+    wrap.style.width = "240px";
+    return {
+      lines,
+      fits,
+      expands: widths[2] > widths[0] && widths[2] > widths[1],
+      scrolls: wrap.scrollWidth > wrap.clientWidth &&
+        cells[0].offsetWidth >= widths[0] - 2,
+    };
+  }
+  if (heading?.textContent === "Task Suite") {
+    if (mode !== "edit") {
+      document.querySelector("#tools button").click();
+      return { suite: "task", mode, checked: false };
+    }
+    const cb = main.querySelector(".task-checkbox");
+    if (cb && !cb.checked) {
+      cb.checked = true;
+      cb.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    return { suite: "task", mode, checked: !!cb?.checked };
+  }
+  if (heading?.textContent === "Broken Suite") {
+    const link = main.querySelector("a[data-link]");
+    if (link) link.click();
+    return { suite: "broken", clicked: !!link };
+  }
+  if (heading?.textContent === "Parent Suite") {
+    const img = main.querySelector("img");
+    if (img && !img.complete) {
+      await new Promise((resolve) => {
+        img.onload = img.onerror = resolve;
+        setTimeout(resolve, 1500);
+      });
+    }
+    const imgWidth = img?.naturalWidth ?? 0;
+    const link = main.querySelector("a[data-link]");
+    if (link) link.click();
+    return { suite: "parent", imgWidth, clicked: !!link };
+  }
+  if (heading?.textContent === "Jump Suite") {
+    const link = main.querySelector("a[data-link]");
+    if (link) link.click();
+    return { suite: "jump", clicked: !!link };
+  }
+  if (heading?.textContent === "JumpMD Suite") {
+    const link = main.querySelector("a[data-link]");
+    if (link) link.click();
+    return { suite: "jump-md", clicked: !!link };
+  }
+  if (heading?.textContent === "Outline Suite") {
+    const outlineBtn = document.querySelector("#tools .btn-outline");
+    if (outlineBtn && document.querySelector("#toc")?.hidden) outlineBtn.click();
+    const targetBtn = [...document.querySelectorAll("button.toc-link")].find(
+      (b) => b.textContent === "Bottom Target",
+    );
+    if (targetBtn) targetBtn.click();
+    await new Promise((r) => setTimeout(r, 200));
+    return {
+      suite: "outline",
+      scrollY: window.scrollY,
+      activeText: document.querySelector(".toc-link.toc-active")?.textContent,
+    };
+  }
   const glyph = main.querySelector(".katex-html .mathnormal");
   const frame = main.querySelector("iframe");
   const result = {
+    mode,
     heading: visible(heading) ? heading.textContent : null,
     text: main.innerText.trim(),
     frame: visible(frame),
@@ -91,6 +166,13 @@ window.measurePreview = async function (mode) {
       scroll.scrollTo(8, 24);
     }
     const measure = () => ({
+      image: get("img").naturalWidth,
+      diagram:
+        visible(get("svg")) &&
+        visible(get("svg text")) &&
+        get("#edge")?.getTotalLength() === 70 &&
+        view.getComputedStyle(get("#edge")).markerEnd.includes("#arrow") &&
+        !get("svg[onload]"),
       boxes: [
         "body",
         "header",
@@ -197,6 +279,10 @@ window.measurePreview = async function (mode) {
       faces.some((face) => face.status === "loaded") &&
       getComputedStyle(glyph).fontFamily.includes("KaTeX_Math");
     if (glyph.textContent === "x") {
+      if (mode !== "edit") {
+        document.querySelector("#tools button").click();
+        return result;
+      }
       glyph.click();
       const input = main.querySelector(".inline textarea");
       result.selected = input?.value;
