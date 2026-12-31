@@ -562,3 +562,24 @@ test("Markdown tables keep their structure and sizing during block edits", () =>
   assert.equal(document.activeElement, input);
   window.close();
 });
+
+test("legacy anchors ignore a details group with the same name", async () => {
+  const { htmlPage } = await import("../src/page.mjs");
+  const { window } = new JSDOM("<main></main>");
+  const prevDoc = globalThis.document;
+  globalThis.document = window.document;
+  try {
+    const page = htmlPage(window.document.querySelector("main"), () => {}, () => {}, [], () => {});
+    await page.show({ mode: "preview", output: "", images: [] });
+    const frame = window.document.querySelector("iframe");
+    const child = frame.contentDocument;
+    child.body.innerHTML = '<details name="intro"></details><a name="intro"></a>';
+    let scrolled;
+    child.defaultView.HTMLElement.prototype.scrollIntoView = function () { scrolled = this; };
+    page.scrollToAnchor("intro");
+    assert.equal(scrolled, child.querySelector("a"));
+  } finally {
+    globalThis.document = prevDoc;
+    window.close();
+  }
+});

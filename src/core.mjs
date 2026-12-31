@@ -88,7 +88,7 @@ export function parseLineSpec(pathPart, fragment = "") {
     const startLine = toPosInt(fragMatch[1]);
     const startCol = toPosInt(fragMatch[2]) ?? 1;
     const endLine = toPosInt(fragMatch[3]) ?? startLine;
-    const endCol = toPosInt(fragMatch[4]) ?? startCol;
+    const endCol = fragMatch[3] ? toPosInt(fragMatch[4]) : startCol;
     if (startLine) {
       line = { startLine, startCol, endLine, endCol };
       remainingFragment = "";
@@ -106,7 +106,7 @@ export function parseLineSpec(pathPart, fragment = "") {
       if (!line) {
         const startCol = toPosInt(suffixMatch[2]) ?? 1;
         const endLine = toPosInt(suffixMatch[3]) ?? startLine;
-        const endCol = toPosInt(suffixMatch[4]) ?? startCol;
+        const endCol = suffixMatch[3] ? toPosInt(suffixMatch[4]) : startCol;
         line = { startLine, startCol, endLine, endCol };
       }
     }

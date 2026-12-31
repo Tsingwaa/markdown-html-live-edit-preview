@@ -35,7 +35,7 @@ test("行号链接仅允许文件路径，避免误读未知协议", () => {
 
 test("兼容 GitLab 风格的紧凑行号区间", () => {
   assert.deepEqual(link("src/app.ts#L4-12").line, {
-    startLine: 4, startCol: 1, endLine: 12, endCol: 1,
+    startLine: 4, startCol: 1, endLine: 12, endCol: undefined,
   });
   assert.equal(link("a.md#L4-notes").fragment, "L4-notes");
 });
