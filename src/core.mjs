@@ -141,6 +141,12 @@ export function resolveLink(
   }
 
   if (/^(?:https?:\/\/|mailto:)/i.test(raw)) {
+    try {
+      const url = new URL(raw);
+      if (url.username || url.password) return;
+    } catch {
+      return;
+    }
     return { kind: "external", url: raw };
   }
 

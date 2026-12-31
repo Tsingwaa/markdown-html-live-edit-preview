@@ -19,3 +19,9 @@ test("阻止链接将网络共享地址当作本地文档读取", () => {
     assert.equal(link(url), undefined);
   assert.equal(link("file:///tmp/doc.md").kind, "local");
 });
+
+test("拒绝格式错误或携带账号密码的网页链接", () => {
+  assert.equal(link("https://"), undefined);
+  assert.equal(link("https://user:pass@example.org/"), undefined);
+  assert.equal(link("https://example.org/中文").kind, "external");
+});
