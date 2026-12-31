@@ -151,7 +151,7 @@ export function resolveLink(
   }
 
   const isFileUrl = /^file:\/\//i.test(raw);
-  const lineSuffixScheme = /:\d+(?::\d+|-\d+)?(?:#|$)/;
+  const lineSuffixScheme = /^[^:/?#]+:\d+(?::\d+|-\d+)?(?:[?#]|$)/;
   if (
     !isFileUrl &&
     /^(?:javascript|vbscript|data|blob|command|vscode|vscode-insiders|about):/i.test(

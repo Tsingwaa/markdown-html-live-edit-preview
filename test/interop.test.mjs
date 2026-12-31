@@ -25,3 +25,9 @@ test("拒绝格式错误或携带账号密码的网页链接", () => {
   assert.equal(link("https://user:pass@example.org/"), undefined);
   assert.equal(link("https://example.org/中文").kind, "external");
 });
+
+test("行号链接仅允许文件路径，避免误读未知协议", () => {
+  assert.equal(link("custom://host/doc:12"), undefined);
+  assert.equal(link("custom:thing:8"), undefined);
+  assert.equal(link("main.ts:12?view=1").line.startLine, 12);
+});
