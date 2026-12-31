@@ -121,6 +121,15 @@ export function editShortcut(input, event) {
     });
     return true;
   }
+  if (mod && event.shiftKey && (event.code === "Digit9" || key === "9")) {
+    const task = /^(\s*)(?:[-+*]|\d{1,9}[.)])[ \t]+\[[ xX]\][ \t]+/;
+    formatLines(input, lines => {
+      const remove = lines.every(line => task.test(line));
+      return lines.map(line => remove ? line.replace(task, "$1") :
+        task.test(line) ? line : listLine(line, "- [ ] "));
+    });
+    return true;
+  }
   return false; // unbound
 }
 

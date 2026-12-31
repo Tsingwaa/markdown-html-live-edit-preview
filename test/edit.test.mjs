@@ -91,3 +91,9 @@ test("toggle ordered list", () => {
   assert.equal(run("- one\ntwo", 0, 9, "&", o).value, "1. one\n2. two");
   assert.equal(run("2) a\n3) b", 0, 9, "&", o).value, "a\nb");
 });
+
+test("toggle task list preserving existing state", () => {
+  const o = { shiftKey: true, code: "Digit9" };
+  assert.equal(run("- [x] a\nb", 0, 9, "(", o).value, "- [x] a\n- [ ] b");
+  assert.equal(run("- [X] a", 0, 7, "(", o).value, "a");
+});
