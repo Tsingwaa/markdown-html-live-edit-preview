@@ -78,7 +78,8 @@ export function parseLineSpec(pathPart, fragment = "") {
   const fragMatch = /^L(\d+)(?:C(\d+))?(?:-L?(\d+)(?:C(\d+))?)?$/i.exec(
     remainingFragment,
   );
-  if (fragMatch) {
+  const valid = (m) => m && m.slice(1).every((n) => n === undefined || toPosInt(n));
+  if (valid(fragMatch)) {
     const startLine = toPosInt(fragMatch[1]);
     const startCol = toPosInt(fragMatch[2]) ?? 1;
     const endLine = toPosInt(fragMatch[3]) ?? startLine;
@@ -93,7 +94,7 @@ export function parseLineSpec(pathPart, fragment = "") {
   const prefix = /^[a-zA-Z]:[\\/]/.test(cleanPath) ? cleanPath.slice(0, 2) : "";
   const body = prefix ? cleanPath.slice(2) : cleanPath;
   const suffixMatch = /:(\d+)(?::(\d+))?(?:-(\d+)(?::(\d+))?)?$/.exec(body);
-  if (suffixMatch) {
+  if (valid(suffixMatch)) {
     const startLine = toPosInt(suffixMatch[1]);
     if (startLine) {
       cleanPath = prefix + body.slice(0, suffixMatch.index);

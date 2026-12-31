@@ -45,3 +45,9 @@ test("支持冒号行列范围精确选中跨行片段", () => {
   });
   assert.equal(parseLineSpec("C:/src/file.ts:8:2-9:5").path, "C:/src/file.ts");
 });
+
+test("无效行列号保留原锚点和文件名，避免误跳第一列", () => {
+  for (const frag of ["L8C0", "L10-L0", "L8C99999999999999999999"])
+    assert.equal(parseLineSpec("a", frag).fragment, frag);
+  assert.equal(parseLineSpec("a:8:0").path, "a:8:0");
+});
