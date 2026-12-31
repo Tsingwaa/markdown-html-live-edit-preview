@@ -27,7 +27,9 @@ export function replace(source, version, ranges, message, eol) {
     typeof value !== "string"
   )
     return;
+  if (!Array.isArray(ranges[id])) return;
   const [start, end] = ranges[id];
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)) return;
   if (start < 0 || end < start || end > source.length) return;
   return { start, end, text: value.replace(/\r\n?|\n/g, eol) };
 }
