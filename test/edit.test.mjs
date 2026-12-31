@@ -37,3 +37,8 @@ test("toggle code delimiter", () => {
 test("use delimiter longer than code contents", () => {
   assert.equal(run("a``b", 0, 4, "e").value, "```a``b```");
 });
+
+test("preserve code edge characters", () => {
+  assert.equal(run("`x`", 0, 3, "e").value, "`` `x` ``");
+  assert.equal(run(" x ", 0, 3, "e").value, "`  x  `");
+});

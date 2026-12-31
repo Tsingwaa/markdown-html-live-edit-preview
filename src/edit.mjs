@@ -21,7 +21,10 @@ function inlineFormat(input, mark) {
     const longest = Math.max(...Array.from(selected.matchAll(/`+/g), match => match[0].length));
     mark = "`".repeat(longest + 1);
   }
-  write(input, start, end, mark + selected + mark, start + mark.length, end + mark.length);
+  const pad = mark.startsWith("`") && (/^`|`$/.test(selected) ||
+    (selected.startsWith(" ") && selected.endsWith(" ") && selected.trim())) ? " " : "";
+  const offset = mark.length + pad.length;
+  write(input, start, end, mark + pad + selected + pad + mark, start + offset, end + offset);
 }
 
 export function editShortcut(input, event) {
