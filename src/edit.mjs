@@ -113,6 +113,14 @@ export function editShortcut(input, event) {
     });
     return true;
   }
+  if (mod && event.shiftKey && (event.code === "Digit7" || key === "7")) {
+    formatLines(input, lines => {
+      const remove = lines.every(line => /^\s*\d{1,9}[.)][ \t]+/.test(line));
+      let index = 0;
+      return lines.map(line => remove ? line.replace(listPrefix, "$1") : listLine(line, ++index + ". "));
+    });
+    return true;
+  }
   return false; // unbound
 }
 

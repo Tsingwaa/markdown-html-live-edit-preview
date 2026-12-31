@@ -85,3 +85,9 @@ test("toggle bullet list preserving indentation", () => {
   assert.equal(run("a\n  2. b", 0, 8, "*", o).value, "- a\n  - b");
   assert.equal(run("* a\n+ b", 0, 7, "*", o).value, "a\nb");
 });
+
+test("toggle ordered list", () => {
+  const o = { shiftKey: true, code: "Digit7" };
+  assert.equal(run("- one\ntwo", 0, 9, "&", o).value, "1. one\n2. two");
+  assert.equal(run("2) a\n3) b", 0, 9, "&", o).value, "a\nb");
+});
