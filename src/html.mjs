@@ -159,6 +159,8 @@ export function html(
           name.startsWith("aria-") ||
           (name.startsWith("data-") && !name.startsWith("data-mdhtml-")),
       );
+      if (["time", "ins", "del"].includes(tag) && get("datetime"))
+        keep.push(attr("datetime", get("datetime")));
       if (tag === "details" && get("name")) keep.push(attr("name", get("name")));
       if ((tag === "option" || tag === "optgroup") && get("label") !== undefined)
         keep.push(attr("label", get("label")));

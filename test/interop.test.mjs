@@ -105,3 +105,8 @@ test("保留折叠分组和选项标签的浏览器语义", () => {
   assert.match(page, /label="City"/);
   assert.match(page, /label="Beijing"/);
 });
+
+test("静态预览保留时间和修订记录的日期信息", () => {
+  assert.match(render('<time datetime="2026-03-08">今天</time>'), /datetime="2026-03-08"/);
+  assert.doesNotMatch(render('<del cite="http://example.com" datetime="2026">x</del>'), /cite=/);
+});
