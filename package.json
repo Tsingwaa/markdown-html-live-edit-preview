@@ -1,6 +1,6 @@
 {
   "name": "mdhtmleditor",
-  "version": "1.5.0-dev.90",
+  "version": "1.5.0-dev.91",
   "license": "MIT",
   "private": true,
   "dependencies": {

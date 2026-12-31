@@ -98,3 +98,10 @@ test("保留复杂表格的行列标题关联和缩写", () => {
   assert.match(page, /headers="c"/);
   assert.match(page, /abbr="Qty"/);
 });
+
+test("保留折叠分组和选项标签的浏览器语义", () => {
+  const page = render('<details name="group"></details><select><optgroup label="City"><option label="Beijing">BJ</option></optgroup></select>');
+  assert.match(page, /name="group"/);
+  assert.match(page, /label="City"/);
+  assert.match(page, /label="Beijing"/);
+});
