@@ -52,3 +52,14 @@ test("CR line endings preserve source ranges and shield fenced code from math", 
   assert.match(output, /\$x\$/);
   assert.doesNotMatch(output, /class="formula"/);
 });
+
+test("empty YAML frontmatter remains editable and keeps following offsets", () => {
+  for (const newline of ["\n", "\r\n", "\r"]) {
+    const opening = ["---", "---"].join(newline);
+    const source = opening + newline + newline + "after";
+    const { parts, output } = preview(source);
+    assert.deepEqual(parts, [opening, "after"]);
+    assert.match(output, /class="frontmatter".*<pre><code><\/code><\/pre>/);
+    assert.match(output, /<p data-edit="1">after<\/p>/);
+  }
+});
