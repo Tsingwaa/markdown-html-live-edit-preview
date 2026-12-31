@@ -153,7 +153,7 @@ export function activate(ctx) {
       canRedirect({
         uri: d.uri,
         enabled: config().get("autoPreview"),
-        dirty: d.isDirty,
+        dirty: d.isDirty || tab?.isDirty,
         active:
           editor === v.window.activeTextEditor &&
           tab?.isActive &&
@@ -213,8 +213,10 @@ export function activate(ctx) {
         }
       }
     }),
+    // Allow an initial edit to reach the extension host before deciding
+    // whether it is safe to replace the newly focused source tab.
     v.window.onDidChangeActiveTextEditor((editor) =>
-      setTimeout(() => redirect(editor), 100),
+      setTimeout(() => redirect(editor), 250),
     ),
     v.window.tabGroups.onDidChangeTabs(({ closed }) => {
       updateToggle();

@@ -3,6 +3,7 @@
 ## 1.4.4
 
 - Keep short cells on one line in Markdown and plain HTML tables. Wrap long text and scroll wide tables horizontally.
+- Check both the tab and the document for unsaved changes before automatically switching to preview.
 - Enable the source toggle and preview save shortcuts for remote files in the web IDE.
 - Keep HTML preview dimensions stable while switching modes.
 - Fix Mermaid diagrams being rendered twice on first load in browser Webviews.
