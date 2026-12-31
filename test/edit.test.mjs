@@ -29,3 +29,7 @@ test("toggle italic independently of strong emphasis", () => {
   assert.equal(run("*字*", 1, 2, "i").value, "字");
   assert.equal(run("**字**", 2, 3, "i").value, "***字***");
 });
+
+test("toggle code delimiter", () => {
+  assert.equal(run("a `cmd` b", 3, 6, "e").value, "a cmd b");
+});
