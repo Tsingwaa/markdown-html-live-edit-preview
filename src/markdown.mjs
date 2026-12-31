@@ -816,6 +816,13 @@ export function markdown(source, add, image, link, meta = null) {
           if (title !== null) c.attrSet("title", literalMath(title));
         }
         if (c.type === "image") {
+          function restoreAlt(tokens) {
+            for (const token of tokens) {
+              if (token.type === "text") token.content = literalMath(token.content);
+              if (token.children) restoreAlt(token.children);
+            }
+          }
+          restoreAlt(c.children ?? []);
           const src = md.normalizeLink(literalMath(c.attrGet("src")));
           const resolved = image && md.validateLink(src) ? image(src) : undefined;
           c.attrSet("src", resolved || "");

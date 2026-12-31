@@ -188,3 +188,12 @@ test("HTML link and image resolvers receive literal attribute values with dollar
   assert.deepEqual(parts, [source]);
   assert.doesNotMatch(output, /class="formula"|MATH[a-f0-9]+Z/);
 });
+
+test("Markdown image alt text keeps literal formulas for assistive technology", () => {
+  const source = "![A *curve* $y=x^2$](plot.png) and $y=x^2$.";
+  const { output, parts } = preview(source);
+  assert.match(output, /alt="A curve \$y=x\^2\$"/);
+  assert.equal(output.match(/class="formula"/g)?.length, 1);
+  assert.deepEqual(parts, [source, "$y=x^2$"]);
+  assert.doesNotMatch(output, /MATH[a-f0-9]+Z/);
+});
