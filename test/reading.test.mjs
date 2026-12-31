@@ -153,3 +153,9 @@ test('outline keyboard navigation leaves modified shortcuts alone',()=>{
  const first=d.querySelector('.toc-link'); first.focus(); const event=new w.KeyboardEvent('keydown',{key:'End',ctrlKey:true,bubbles:true,cancelable:true});
  first.dispatchEvent(event); assert.equal(event.defaultPrevented,false); assert.equal(d.activeElement,first); close();
 });
+
+test('removing all headings moves outline focus to the mode control',()=>{
+ const {d,send,close}=setup(); send(); d.querySelector('.btn-outline').click(); d.querySelector('.toc-search').focus();
+ send({headings:[],output:'<p>plain text</p>'}); assert.equal(d.activeElement,d.querySelector('.btn-mode'));
+ assert.equal(d.querySelector('#toc').hidden,true); close();
+});

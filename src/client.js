@@ -894,9 +894,11 @@ import { htmlPage, textHit } from "./page.mjs";
         document.body.classList.remove("toc-open");
       }
     } else if (toc) {
+      const focusWasInside = toc.contains(document.activeElement);
       toc.hidden = true;
       toc.replaceChildren();
       document.body.classList.remove("toc-open");
+      if (focusWasInside) tools.querySelector(".btn-mode")?.focus({ preventScroll: true });
     }
     const right = document.createElement("div");
     right.className = "tools-right";
