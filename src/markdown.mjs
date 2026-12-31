@@ -82,6 +82,7 @@ function escapeAttr(value) {
 }
 
 function parseRawAttrs(raw) {
+  if (!raw.trim()) return [];
   const markup = `<div${raw}>`;
   const node = parseFragment(markup, { sourceCodeLocationInfo: true }).childNodes[0];
   const locations = node?.sourceCodeLocation?.attrs;
@@ -312,7 +313,8 @@ function formula(body, display, id) {
       escape(body) +
       "</span>";
   }
-  return '<span class="formula" data-edit="' + id + '">' + content + "</span>";
+  const edit = id === undefined ? "" : ` data-edit="${id}"`;
+  return `<span class="formula"${edit}>${content}</span>`;
 }
 
 function inlineLabel(tokens) {
@@ -497,6 +499,14 @@ export function markdown(source, add, image, link, meta = null) {
   const mathTokenRe = new RegExp(prefix + "(\\d+)Z", "g");
   const literalMath = (text) =>
     text.replace(mathTokenRe, (_, n) => rawValues[Number(n)] ?? "");
+  // HTML attributes are already decoded. Decode only the masked part once,
+  // keeping any quote in it inside the original attribute.
+  const attributeMath = (text) =>
+    text.replace(mathTokenRe, (_, n) => {
+      const raw = rawValues[Number(n)] ?? "";
+      if (!raw.includes("&")) return raw;
+      return parseRawAttrs(' title="' + raw.replaceAll('"', "&quot;") + '"')[0].value;
+    });
   const expandMathInTextNodes = (html, codeTags = []) =>
     html
       .split(/(<[^>]*>)/g)
@@ -728,7 +738,7 @@ export function markdown(source, add, image, link, meta = null) {
       const info = fenceLanguage(t.info).toLowerCase();
       if (info === "math") {
         t.type = "html_block";
-        t.content = formula(t.content, true, t.map ? span(t) : -1);
+        t.content = formula(t.content, true);
       } else if (info === "mermaid") {
         t.type = "html_block";
         t.content = `<div class="mermaid-block"><pre class="mermaid-source">${escape(t.content.trim())}</pre></div>\n`;
@@ -753,7 +763,7 @@ export function markdown(source, add, image, link, meta = null) {
       const isBareClose = /^\s*<\/[a-z][a-z0-9-]*\s*>\s*$/i.test(raw);
       const canEdit = !listDepth && !quoteDepth && t.map && !isBareClose;
       let firstOpen;
-      const sanitized = sanitizeMdHtml(raw, image, link, literalMath, (offset) => {
+      const sanitized = sanitizeMdHtml(raw, image, link, attributeMath, (offset) => {
         firstOpen = offset;
       });
       if (canEdit && sanitized.trim()) {
@@ -866,7 +876,7 @@ export function markdown(source, add, image, link, meta = null) {
           return {
             ...c,
             content: expandMathInTextNodes(
-              sanitizeMdHtml(c.content, image, link, literalMath),
+              sanitizeMdHtml(c.content, image, link, attributeMath),
               codeTags,
             ),
           };

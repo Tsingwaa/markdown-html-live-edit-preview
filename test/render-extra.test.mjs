@@ -263,3 +263,23 @@ test("thematic breaks can be edited from their original source ranges", () => {
   assert.match(output, /<hr data-edit="1">/);
   assert.match(output, /<blockquote data-edit="2">\n<p>Context<\/p>\n<hr>/);
 });
+
+test("nested display math fences keep one outer edit range", () => {
+  for (const source of [
+    "- item\n\n  ```{.math}\n  x\n  ```",
+    "> ```math info\n> x\n> ```",
+  ]) {
+    const { output, parts } = preview(source);
+    assert.deepEqual(parts, [source]);
+    assert.match(output, /class="formula">/);
+    assert.equal(output.match(/data-edit=/g).length, 1);
+  }
+});
+
+test("masked math in HTML attributes decodes entities exactly once", () => {
+  const { links, output } = preview(
+    '<a href="guide-$x&amp;y$.md">go</a> <img src="a.png" alt="&amp;amp; $A&amp;B$">',
+  );
+  assert.deepEqual(links, ["guide-$x&y$.md"]);
+  assert.match(output, /alt="&amp;amp; \$A&amp;B\$"/);
+});
