@@ -11,7 +11,8 @@ function inlineFormat(input, mark) {
     write(input, start, end, selected.slice(2, -2), start, end - 4);
     return;
   }
-  if (mark === "**" && value.slice(0, start).endsWith(mark) && value.slice(end).startsWith(mark)) {
+  const italicBoundary = mark === "*" && value[start - 2] !== "*" && value[end + 1] !== "*";
+  if ((mark === "**" || italicBoundary) && value.slice(0, start).endsWith(mark) && value.slice(end).startsWith(mark)) {
     write(input, start - mark.length, end + mark.length, selected, start - mark.length, end - mark.length);
     return;
   }

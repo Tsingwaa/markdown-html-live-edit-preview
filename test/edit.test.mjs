@@ -24,3 +24,8 @@ test("toggle bold on selected content", () => {
 test("remove selected bold delimiters", () => {
   assert.equal(run("a **word**", 2, 10, "b").value, "a word");
 });
+
+test("toggle italic independently of strong emphasis", () => {
+  assert.equal(run("*字*", 1, 2, "i").value, "字");
+  assert.equal(run("**字**", 2, 3, "i").value, "***字***");
+});
