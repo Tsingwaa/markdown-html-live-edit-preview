@@ -358,7 +358,11 @@ exports.run = async () => {
   });
   await waitFor(
     "jump to code.txt#L2",
-    (t) => t instanceof v.TabInputText && t.uri.fsPath === codeTxt,
+    (t) =>
+      t instanceof v.TabInputText &&
+      t.uri.fsPath === codeTxt &&
+      v.window.activeTextEditor?.document.uri.fsPath === codeTxt &&
+      v.window.activeTextEditor.selection.active.line === 1,
   );
   assert.equal(v.window.activeTextEditor?.selection.active.line, 1);
   await v.commands.executeCommand("workbench.action.closeActiveEditor");
@@ -374,7 +378,11 @@ exports.run = async () => {
   });
   await waitFor(
     "jump to jump-target.md#L2",
-    (t) => t instanceof v.TabInputText && t.uri.fsPath === jumpTargetMd,
+    (t) =>
+      t instanceof v.TabInputText &&
+      t.uri.fsPath === jumpTargetMd &&
+      v.window.activeTextEditor?.document.uri.fsPath === jumpTargetMd &&
+      v.window.activeTextEditor.selection.active.line === 1,
   );
   await new Promise((r) => setTimeout(r, 400));
   assert.ok(
