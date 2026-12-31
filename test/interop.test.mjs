@@ -144,3 +144,9 @@ test("还原 SVG 曲线、图案和遮罩的坐标参照系", () => {
   const page = render('<svg><mask maskContentUnits="objectBoundingBox"/><pattern patternContentUnits="userSpaceOnUse"/><filter primitiveUnits="objectBoundingBox"/></svg>');
   for (const key of ["maskContentUnits", "patternContentUnits", "primitiveUnits"]) assert.ok(page.includes(key));
 });
+
+test("支持纯静态 SVG 描边扩张与收缩效果", () => {
+  const page = render('<svg><filter><feMorphology operator="dilate" radius="2" onload="bad()"/></filter></svg>');
+  assert.match(page, /feMorphology operator="dilate" radius="2"/);
+  assert.doesNotMatch(page, /onload|bad/);
+});
