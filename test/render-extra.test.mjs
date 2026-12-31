@@ -92,3 +92,11 @@ test("an unclosed frontmatter candidate with many CRLF lines renders as Markdown
   assert.match(output, /^<hr>\n<p data-edit="0">ordinary line/);
   assert.doesNotMatch(output, /class="frontmatter"/);
 });
+
+test("task checkboxes support a description on a continuation line", () => {
+  const source = "- [ ]\r\n  **Continue here**\r\n- [x]ordinary";
+  const { parts, output } = preview(source);
+  assert.deepEqual(parts, ["- [ ]\r\n  **Continue here**", "[ ]", "- [x]ordinary"]);
+  assert.match(output, /data-check="1"> <strong>Continue here<\/strong>/);
+  assert.match(output, /\[x\]ordinary/);
+});

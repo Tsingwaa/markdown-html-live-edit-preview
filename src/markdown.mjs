@@ -742,9 +742,12 @@ export function markdown(source, add, image, link, meta = null) {
       ) {
         currentItem.checkedTask = true;
         const first = t.children[0];
+        const continuation = ["softbreak", "hardbreak"].includes(t.children[1]?.type);
         const taskMatch =
           first?.type === "text"
-            ? /^(\[([ xX])\])(\s+)/.exec(first.content)
+            ? (continuation ? /^(\[([ xX])\])(?:[ \t]+|$)/ : /^(\[([ xX])\])[ \t]+/).exec(
+                first.content,
+              )
             : null;
         if (taskMatch && currentItem.token.map) {
           const itemStart = starts[currentItem.token.map[0]];
@@ -761,6 +764,8 @@ export function markdown(source, add, image, link, meta = null) {
               const checked = taskMatch[2].toLowerCase() === "x";
               currentItem.token.attrJoin("class", "task-list-item");
               first.content = first.content.slice(taskMatch[0].length);
+              if (continuation && !first.content && t.children[1]?.type === "softbreak")
+                t.children.splice(1, 1);
               taskCheckboxToken = {
                 ...first,
                 type: "html_inline",
