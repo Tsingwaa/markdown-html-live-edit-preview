@@ -426,9 +426,12 @@ function mask(source, add) {
     }
     if (source[i] === "`") {
       const ticks = /^`+/.exec(source.slice(i))[0];
-      let end = source.indexOf(ticks, i + ticks.length);
-      if (end >= 0 && !/\n\s*\n/.test(source.slice(i, end))) {
-        copy(end + ticks.length);
+      const runs = /`+/g;
+      runs.lastIndex = i + ticks.length;
+      let end = runs.exec(source);
+      while (end && end[0].length !== ticks.length) end = runs.exec(source);
+      if (end && !/(?:\r\n?|\n)[ \t]*(?:\r\n?|\n)/.test(source.slice(i, end.index).replaceAll("\r\n", "\n"))) {
+        copy(end.index + ticks.length);
         continue;
       }
       copy(i + ticks.length);

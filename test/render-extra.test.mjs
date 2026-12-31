@@ -197,3 +197,12 @@ test("Markdown image alt text keeps literal formulas for assistive technology", 
   assert.deepEqual(parts, [source, "$y=x^2$"]);
   assert.doesNotMatch(output, /MATH[a-f0-9]+Z/);
 });
+
+test("only equal backtick runs shield math as Markdown code spans", () => {
+  const source = "`a`` $x$ ```b\n\n``a``` $y$ ``b";
+  const { parts, output } = preview(source);
+  assert.match(output, /class="formula"/);
+  assert.match(output, /<code>a``` \$y\$ <\/code>b/);
+  assert.equal(parts.filter((part) => part === "$x$").length, 1);
+  assert.equal(parts.filter((part) => part === "$y$").length, 0);
+});
