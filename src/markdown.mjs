@@ -857,7 +857,10 @@ export function markdown(source, add, image, link, meta = null) {
       }
 
       const codeTags = [];
+      let automaticLink = false;
       t.children = t.children.flatMap((c) => {
+        if (c.type === "link_open") automaticLink = Boolean(c.markup);
+        if (c.type === "link_close") automaticLink = false;
         if (c.type === "html_inline") {
           return {
             ...c,
@@ -868,7 +871,8 @@ export function markdown(source, add, image, link, meta = null) {
           };
         }
         if (c.type !== "text") return c;
-        if (codeTags.length) return { ...c, content: literalMath(c.content) };
+        if (codeTags.length || automaticLink)
+          return { ...c, content: literalMath(c.content) };
         return c.content.split(mathTokenRe).map((part, k) =>
           k % 2
             ? { ...c, type: "html_inline", content: values[Number(part)]() }

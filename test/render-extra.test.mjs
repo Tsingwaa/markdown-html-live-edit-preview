@@ -244,3 +244,14 @@ test("heading slugs avoid the reserved destinations generated for actual footnot
   assert.match(output, /data-anchor="fn1"/);
   assert.match(output, /data-anchor="fnref1"/);
 });
+
+test("automatic links show their URL literally while manual link labels can render math", () => {
+  const source =
+    "https://example.invalid/$x$ and <https://example.invalid/$y$> [$z$](./math.md)";
+  const { output, links, parts } = preview(source);
+  assert.deepEqual(links, ["https://example.invalid/$x$", "https://example.invalid/$y$", "./math.md"]);
+  assert.match(output, />https:\/\/example\.invalid\/\$x\$<\/a>/);
+  assert.match(output, />https:\/\/example\.invalid\/\$y\$<\/a>/);
+  assert.equal(output.match(/class="formula"/g)?.length, 1);
+  assert.deepEqual(parts, [source, "$z$"]);
+});
