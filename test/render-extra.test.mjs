@@ -119,3 +119,13 @@ test("indented code blocks show the copy action with their original contents", (
   assert.match(output, /<div class="code-wrap"><div class="code-bar">/);
   assert.match(output, /<code class="hljs">&amp;nested\n<\/code>/);
 });
+
+test("Pandoc fenced language classes enable syntax highlighting", () => {
+  const src = '~~~{.python #example label="Do not emit"}\nprint(1)\n~~~';
+  const { output, parts } = preview(src);
+  assert.deepEqual(parts, [src]);
+  assert.match(output, /class="code-lang">python<\/span>/);
+  assert.match(output, /class="hljs language-python"/);
+  assert.match(output, /class="hljs-built_in">print<\/span>/);
+  assert.doesNotMatch(output, /Do not emit|id="example"/);
+});

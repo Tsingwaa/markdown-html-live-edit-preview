@@ -329,8 +329,14 @@ function inlineLabel(tokens) {
     .join("");
 }
 
+function fenceLanguage(info) {
+  const trimmed = info.trim();
+  const attributes = /^\{\s*\.([a-z][\w+-]*)(?=[\s}])/i.exec(trimmed);
+  return attributes?.[1] ?? trimmed.split(/\s+/)[0] ?? "";
+}
+
 function highlightCode(rawCode, rawLang) {
-  const lang = rawLang.trim().split(/\s+/)[0] || "";
+  const lang = fenceLanguage(rawLang);
   if (lang && hljs.getLanguage(lang)) {
     try {
       return {
