@@ -103,3 +103,10 @@ test("batch toggle task completion", () => {
   assert.equal(r.value, "- [x] a\n- [x] b\nother");
   assert.equal(run("text", 0, 4, "c", { shiftKey: true }).handled, false);
 });
+
+test("continue bullet on Enter outside code fences", () => {
+  const o = { ctrlKey: false };
+  assert.equal(run("  + thing", 9, 9, "Enter", o).value, "  + thing\n  + ");
+  assert.equal(run("```md\n- item", 11, 11, "Enter", o).handled, false);
+  assert.equal(run("- text", 2, 6, "Enter", o).handled, false);
+});

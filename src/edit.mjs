@@ -67,6 +67,33 @@ function listLine(line, marker) {
   return line.replace(/^(\s*)(?:(?:[-+*]|\d{1,9}[.)])[ \t]+)?/, "$1" + marker);
 }
 
+function insideCodeFence(source) {
+  let fence = "";
+  for (const line of source.split("\n")) {
+    const match = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line.replace(/^(?: {0,3}>[ \t]?)+/, ""));
+    if (!match) continue;
+    const [, marker, rest] = match;
+    if (fence) {
+      if (marker[0] === fence[0] && marker.length >= fence.length && !rest.trim()) fence = "";
+    } else if (marker[0] === "~" || !rest.includes("`")) {
+      fence = marker;
+    }
+  }
+  return Boolean(fence);
+}
+
+function continueLine(input) {
+  const { value, selectionStart: caret, selectionEnd: end } = input;
+  if (caret !== end) return false;
+  const from = value.slice(0, caret).lastIndexOf("\n") + 1;
+  const prefix = value.slice(from, caret);
+  const item = /^([ \t]*)([-+*])([ \t]+)(.*)$/.exec(prefix);
+  if (!item || !item[4].trim() || insideCodeFence(value.slice(0, from))) return false;
+  const next = "\n" + item[1] + item[2] + item[3];
+  write(input, caret, end, next, caret + next.length);
+  return true;
+}
+
 export function editShortcut(input, event) {
   if (event.isComposing || event.keyCode === 229 || event.altKey) return false;
   const mod = event.metaKey || event.ctrlKey;
@@ -138,6 +165,7 @@ export function editShortcut(input, event) {
     formatLines(input, rows => rows.map(line => line.replace(task, "$1[" + (check ? "x" : " ") + "]")));
     return true;
   }
+  if (!mod && !event.shiftKey && key === "enter") return continueLine(input);
   return false; // unbound
 }
 
