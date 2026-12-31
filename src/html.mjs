@@ -121,6 +121,7 @@ export function html(
       if (
         tag === "link" &&
         stylesheet &&
+        get("disabled") === undefined &&
         get("rel")?.toLowerCase().split(/\s+/).includes("stylesheet") &&
         !get("rel").toLowerCase().split(/\s+/).includes("alternate") &&
         get("href")

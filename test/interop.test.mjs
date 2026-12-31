@@ -74,3 +74,9 @@ test("内联样式表识别多值 rel 和大小写", () => {
   assert.match(render('<link rel="STYLESHEET  custom" href="s.css">', () => "p{color:red}"), /p\{color:red\}/);
   assert.doesNotMatch(render('<link rel="alternate stylesheet" href="s.css">', () => "alternate-css"), /alternate-css/);
 });
+
+test("忽略被禁用的本地样式表，保留媒体条件", () => {
+  const page = render('<link rel="stylesheet" href="off.css" disabled><link rel="stylesheet" media="print" href="p.css">', (url) => "/*" + url + "*/");
+  assert.doesNotMatch(page, /off.css/);
+  assert.match(page, /<style media="print">.*p.css/);
+});
