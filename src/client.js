@@ -419,6 +419,11 @@ import { htmlPage, textHit } from "./page.mjs";
       const visible = [...list.querySelectorAll("li:not([hidden]) .toc-link")];
       const index = visible.indexOf(document.activeElement);
       if (index < 0) return;
+      if (event.key === "ArrowUp" && index === 0) {
+        event.preventDefault();
+        search.focus();
+        return;
+      }
       const next = event.key === "Home" ? 0 : event.key === "End" ? visible.length - 1 :
         Math.max(0, Math.min(visible.length - 1, index + (event.key === "ArrowDown" ? 1 : -1)));
       event.preventDefault();

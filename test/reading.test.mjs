@@ -129,3 +129,9 @@ test('outline scroll spy does not move the list while it contains keyboard focus
  w.requestAnimationFrame=cb=>{cb(); return 1}; w.dispatchEvent(new w.Event('scroll'));
  assert.equal(toc.scrollTop,0); close();
 });
+
+test('up from the first outline result returns to search',()=>{
+ const {w,d,send,close}=setup(); send(); d.querySelector('.btn-outline').click();
+ const first=d.querySelector('.toc-link'); first.focus(); first.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowUp',bubbles:true}));
+ assert.equal(d.activeElement,d.querySelector('.toc-search')); close();
+});
