@@ -343,6 +343,13 @@ function highlightCode(rawCode, rawLang) {
   return { lang, html: escape(rawCode) };
 }
 
+function codeBlock(content, info, editId) {
+  const { lang, html: highlighted } = highlightCode(content, info);
+  const langClass = lang ? ` language-${escape(lang)}` : "";
+  const edit = editId === undefined ? "" : ` data-edit="${editId}"`;
+  return `<div class="code-wrap"${edit}><div class="code-bar"><span class="code-lang">${escape(lang)}</span><button type="button" class="copy-code" aria-label="Copy code">Copy</button></div><pre><code class="hljs${langClass}">${highlighted}</code></pre></div>\n`;
+}
+
 // Replace frontmatter & math before pipe-table splitting. Track original line
 // boundaries even when a frontmatter block or display equation spans lines.
 function mask(source, add) {
@@ -668,17 +675,25 @@ export function markdown(source, add, image, link, meta = null) {
           t.type = "html_block";
           t.content = `<div class="mermaid-block" data-edit="${id}"><pre class="mermaid-source">${escape(t.content.trim())}</pre></div>\n`;
         } else {
-          const { lang, html: highlighted } = highlightCode(t.content, t.info);
-          const langClass = lang ? ` language-${escape(lang)}` : "";
           t.type = "html_block";
-          t.content = `<div class="code-wrap" data-edit="${id}"><div class="code-bar"><span class="code-lang">${escape(lang)}</span><button type="button" class="copy-code" aria-label="Copy code">Copy</button></div><pre><code class="hljs${langClass}">${highlighted}</code></pre></div>\n`;
+          t.content = codeBlock(t.content, t.info, id);
         }
+      } else if (t.type === "code_block") {
+        t.type = "html_block";
+        t.content = codeBlock(t.content, "", id);
       }
       processed.push(t);
       if (t.type === "list_item_open") {
         listDepth++;
         itemStack.push({ token: t, checkedTask: false });
       }
+      continue;
+    }
+
+    if (t.type === "code_block") {
+      t.type = "html_block";
+      t.content = codeBlock(t.content, "");
+      processed.push(t);
       continue;
     }
 
@@ -692,10 +707,8 @@ export function markdown(source, add, image, link, meta = null) {
         t.type = "html_block";
         t.content = `<div class="mermaid-block"><pre class="mermaid-source">${escape(t.content.trim())}</pre></div>\n`;
       } else {
-        const { lang, html: highlighted } = highlightCode(t.content, t.info);
-        const langClass = lang ? ` language-${escape(lang)}` : "";
         t.type = "html_block";
-        t.content = `<div class="code-wrap"><div class="code-bar"><span class="code-lang">${escape(lang)}</span><button type="button" class="copy-code" aria-label="Copy code">Copy</button></div><pre><code class="hljs${langClass}">${highlighted}</code></pre></div>\n`;
+        t.content = codeBlock(t.content, t.info);
       }
       processed.push(t);
       continue;

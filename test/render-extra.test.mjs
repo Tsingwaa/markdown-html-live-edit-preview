@@ -108,3 +108,14 @@ test("task checkboxes expose their description as an accessible name", () => {
   assert.ok(parts.includes("[X]"));
   assert.ok(parts.includes("[ ]"));
 });
+
+test("indented code blocks show the copy action with their original contents", () => {
+  const source = "    <example>\n    $x$\n\n>     &nested";
+  const { parts, output } = preview(source);
+  assert.deepEqual(parts, ["    <example>\n    $x$", ">     &nested"]);
+  assert.equal(output.match(/class="copy-code"/g)?.length, 2);
+  assert.match(output, /<div class="code-wrap" data-edit="0">/);
+  assert.match(output, /<code class="hljs">&lt;example&gt;\n\$x\$\n<\/code>/);
+  assert.match(output, /<div class="code-wrap"><div class="code-bar">/);
+  assert.match(output, /<code class="hljs">&amp;nested\n<\/code>/);
+});
