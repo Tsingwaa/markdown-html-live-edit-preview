@@ -20,3 +20,7 @@ test("toggle bold on selected content", () => {
   const r = run("**选区**", 2, 4, "b");
   assert.deepEqual([r.value, r.start, r.end, r.changes], ["选区", 0, 2, 1]);
 });
+
+test("remove selected bold delimiters", () => {
+  assert.equal(run("a **word**", 2, 10, "b").value, "a word");
+});

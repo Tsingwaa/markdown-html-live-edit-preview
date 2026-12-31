@@ -7,6 +7,10 @@ function write(input, from, to, text, start, end = start) {
 function inlineFormat(input, mark) {
   const { value, selectionStart: start, selectionEnd: end } = input;
   const selected = value.slice(start, end);
+  if (mark === "**" && selected.length >= 4 && selected.startsWith(mark) && selected.endsWith(mark)) {
+    write(input, start, end, selected.slice(2, -2), start, end - 4);
+    return;
+  }
   if (mark === "**" && value.slice(0, start).endsWith(mark) && value.slice(end).startsWith(mark)) {
     write(input, start - mark.length, end + mark.length, selected, start - mark.length, end - mark.length);
     return;
