@@ -126,3 +126,9 @@ test("exit empty bullet and task list safely", () => {
   assert.equal(run("- a\n- [ ] ", 10, 10, "Enter", o).value, "- a\n");
   assert.equal(run("- text", 2, 2, "Enter", o).handled, false);
 });
+
+test("continue nested quote or exit one level", () => {
+  const o = { ctrlKey: false };
+  assert.equal(run("> > hi", 6, 6, "Enter", o).value, "> > hi\n> > ");
+  assert.equal(run("> > ", 4, 4, "Enter", o).value, "> ");
+});

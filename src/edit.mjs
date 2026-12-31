@@ -88,7 +88,18 @@ function continueLine(input) {
   const from = value.slice(0, caret).lastIndexOf("\n") + 1;
   const prefix = value.slice(from, caret);
   const item = /^([ \t]*)([-+*]|\d{1,9}[.)])([ \t]+)(.*)$/.exec(prefix);
-  if (!item || insideCodeFence(value.slice(0, from))) return false;
+  const quote = /^(?: {0,3}>[ \t]?)+/.exec(prefix)?.[0] || "";
+  if (!item && !quote || insideCodeFence(value.slice(0, from))) return false;
+  if (!item) {
+    const body = prefix.slice(quote.length);
+    if (!body.trim() && (caret === value.length || value[caret] === "\n")) {
+      const outer = quote.slice(0, quote.lastIndexOf(">"));
+      write(input, from, caret, outer, from + outer.length);
+    } else {
+      write(input, caret, end, "\n" + quote, caret + quote.length + 1);
+    }
+    return true;
+  }
   if (!item[4].trim() || /^\[[ xX]\][ \t]*$/.test(item[4])) {
     const newline = value.indexOf("\n", caret);
     const to = newline < 0 ? value.length : newline;
