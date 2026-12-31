@@ -149,3 +149,12 @@ test("Dockerfile fenced blocks highlight commands from the bundled grammar", () 
   assert.match(output, /<span class="hljs-keyword">FROM<\/span>/);
   assert.match(output, /<span class="hljs-keyword">RUN<\/span>/);
 });
+
+test("R Markdown and Quarto chunk language markers highlight source as static code", () => {
+  const source = "```{r example, echo=FALSE}\nprint(1)\n```\n\n```{python}\nreturn 2\n```";
+  const { output } = preview(source);
+  assert.match(output, /class="hljs language-r"/);
+  assert.match(output, /class="hljs language-python"/);
+  assert.match(output, /<span class="hljs-keyword">return<\/span>/);
+  assert.doesNotMatch(output, /echo=FALSE/);
+});

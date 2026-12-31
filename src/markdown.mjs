@@ -335,7 +335,8 @@ function inlineLabel(tokens) {
 function fenceLanguage(info) {
   const trimmed = info.trim();
   const attributes = /^\{\s*\.([a-z][\w+-]*)(?=[\s}])/i.exec(trimmed);
-  return attributes?.[1] ?? trimmed.split(/\s+/)[0] ?? "";
+  const chunk = /^\{([a-z][\w+-]*)(?=[,\s}])[^}]*\}/i.exec(trimmed);
+  return attributes?.[1] ?? chunk?.[1] ?? trimmed.split(/\s+/)[0] ?? "";
 }
 
 function highlightCode(rawCode, rawLang) {
