@@ -64,3 +64,8 @@ test("paste URL onto selected label", () => {
   assert.equal(paste("https://example.org/a(b)"), true);
   assert.equal(input.value, "[Docs](https://example.org/a%28b%29)");
 });
+
+test("change selected heading levels", () => {
+  const r = run("# A\nB\nC", 0, 6, "@", { shiftKey: true, code: "Digit2" });
+  assert.equal(r.value, "## A\n## B\nC");
+});

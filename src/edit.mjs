@@ -31,6 +31,37 @@ function linkLabel(text) {
   return text.replace(/[\\\[\]]/g, "\\$&");
 }
 
+function selectedLines(input) {
+  const { value, selectionStart: start, selectionEnd: end } = input;
+  const from = value.slice(0, start).lastIndexOf("\n") + 1;
+  const last = end > start && value[end - 1] === "\n" ? end - 1 : end;
+  const newline = value.indexOf("\n", last);
+  const to = newline < 0 ? value.length : newline;
+  return { from, to, lines: value.slice(from, to).split("\n") };
+}
+
+function formatLines(input, transform) {
+  const { from, to, lines } = selectedLines(input);
+  const start = input.selectionStart, end = input.selectionEnd;
+  const updated = transform(lines);
+  const text = updated.join("\n");
+  if (text === lines.join("\n")) return;
+  // Prefix changes keep offsets relative to the unchanged end of each line.
+  function move(offset) {
+    let oldLine = from, newLine = from;
+    for (let i = 0; i < lines.length; i++) {
+      const oldEnd = oldLine + lines[i].length;
+      if (offset <= oldEnd) {
+        return newLine + Math.max(0, updated[i].length - (oldEnd - offset));
+      }
+      oldLine = oldEnd + 1;
+      newLine += updated[i].length + 1;
+    }
+    return offset + text.length - (to - from);
+  }
+  write(input, from, to, text, move(start), move(end));
+}
+
 export function editShortcut(input, event) {
   if (event.isComposing || event.keyCode === 229 || event.altKey) return false;
   const mod = event.metaKey || event.ctrlKey;
@@ -49,6 +80,12 @@ export function editShortcut(input, event) {
     const label = linkLabel(value.slice(start, end));
     const caret = start + (label ? label.length + 3 : 1);
     write(input, start, end, "[" + label + "]()", caret);
+    return true;
+  }
+  const digit = /^Digit([1-6])$/.exec(event.code)?.[1] ?? (/^[1-6]$/.test(key) ? key : "");
+  if (mod && event.shiftKey && digit) {
+    formatLines(input, lines => lines.map(line =>
+      line.replace(/^( {0,3})(?:#{1,6}(?:[ \t]+|$))?/, "$1" + "#".repeat(Number(digit)) + " ")));
     return true;
   }
   return false; // unbound
