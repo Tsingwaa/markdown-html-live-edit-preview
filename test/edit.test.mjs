@@ -120,3 +120,9 @@ test("increment ordered delimiter retaining zero padding", () => {
 test("continue checked task as unchecked", () => {
   assert.equal(run("- [X] done", 10, 10, "Enter", { ctrlKey: false }).value, "- [X] done\n- [ ] ");
 });
+
+test("exit empty bullet and task list safely", () => {
+  const o = { ctrlKey: false };
+  assert.equal(run("- a\n- [ ] ", 10, 10, "Enter", o).value, "- a\n");
+  assert.equal(run("- text", 2, 2, "Enter", o).handled, false);
+});
