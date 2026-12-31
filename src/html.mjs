@@ -7,7 +7,7 @@ const blocked = new Set(
   ),
 );
 const attrs = new Set(
-  "alt title colspan rowspan width height open lang dir style class id type value for role hidden span scope media checked selected multiple size placeholder min max low high optimum step rows cols disabled start reversed align valign bgcolor border cellspacing cellpadding nowrap".split(
+  "alt title colspan rowspan width height open lang dir style class id type value for role hidden span headers abbr scope media checked selected multiple size placeholder min max low high optimum step rows cols disabled start reversed align valign bgcolor border cellspacing cellpadding nowrap".split(
     " ",
   ),
 );

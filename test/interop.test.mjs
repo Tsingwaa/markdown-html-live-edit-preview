@@ -92,3 +92,9 @@ test("保留进度条、仪表和数字控件的值域", () => {
   assert.match(page, /max="250" value="125"/);
   assert.match(page, /low="20" high="70" optimum="75"/);
 });
+
+test("保留复杂表格的行列标题关联和缩写", () => {
+  const page = render('<table><tr><th id="c" abbr="Qty">Quantity</th><td headers="c">2</td></tr></table>');
+  assert.match(page, /headers="c"/);
+  assert.match(page, /abbr="Qty"/);
+});
