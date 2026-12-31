@@ -110,3 +110,9 @@ test("continue bullet on Enter outside code fences", () => {
   assert.equal(run("```md\n- item", 11, 11, "Enter", o).handled, false);
   assert.equal(run("- text", 2, 6, "Enter", o).handled, false);
 });
+
+test("increment ordered delimiter retaining zero padding", () => {
+  const o = { ctrlKey: false };
+  assert.equal(run("009) ok", 7, 7, "Enter", o).value, "009) ok\n010) ");
+  assert.equal(run("999999999. z", 12, 12, "Enter", o).handled, false);
+});

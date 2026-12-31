@@ -87,9 +87,16 @@ function continueLine(input) {
   if (caret !== end) return false;
   const from = value.slice(0, caret).lastIndexOf("\n") + 1;
   const prefix = value.slice(from, caret);
-  const item = /^([ \t]*)([-+*])([ \t]+)(.*)$/.exec(prefix);
+  const item = /^([ \t]*)([-+*]|\d{1,9}[.)])([ \t]+)(.*)$/.exec(prefix);
   if (!item || !item[4].trim() || insideCodeFence(value.slice(0, from))) return false;
-  const next = "\n" + item[1] + item[2] + item[3];
+  let marker = item[2];
+  if (/^\d/.test(marker)) {
+    const digits = marker.slice(0, -1);
+    const nextNumber = String(Number(digits) + 1);
+    if (nextNumber.length > 9) return false;
+    marker = nextNumber.padStart(digits.length, "0") + marker.at(-1);
+  }
+  const next = "\n" + item[1] + marker + item[3];
   write(input, caret, end, next, caret + next.length);
   return true;
 }
