@@ -31,3 +31,10 @@ test("行号链接仅允许文件路径，避免误读未知协议", () => {
   assert.equal(link("custom:thing:8"), undefined);
   assert.equal(link("main.ts:12?view=1").line.startLine, 12);
 });
+
+test("兼容 GitLab 风格的紧凑行号区间", () => {
+  assert.deepEqual(link("src/app.ts#L4-12").line, {
+    startLine: 4, startCol: 1, endLine: 12, endCol: 1,
+  });
+  assert.equal(link("a.md#L4-notes").fragment, "L4-notes");
+});

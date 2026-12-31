@@ -75,7 +75,7 @@ export function parseLineSpec(pathPart, fragment = "") {
   let remainingFragment = fragment;
   let line;
 
-  const fragMatch = /^L(\d+)(?:C(\d+))?(?:-L(\d+)(?:C(\d+))?)?$/i.exec(
+  const fragMatch = /^L(\d+)(?:C(\d+))?(?:-L?(\d+)(?:C(\d+))?)?$/i.exec(
     remainingFragment,
   );
   if (fragMatch) {
