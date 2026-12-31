@@ -234,3 +234,13 @@ test("split HTML containers register each link and image exactly once", () => {
   assert.match(output, /data-link="0"/);
   assert.deepEqual(parts, [source.split("\n\n")[0], "Read **this**"]);
 });
+
+test("heading slugs avoid the reserved destinations generated for actual footnotes", () => {
+  const source = "# fn1\n\n## fnref1\n\n### fn2\n\nRead[^note].\n\n[^note]: Detail.";
+  const { headings, output } = preview(source);
+  assert.deepEqual(headings.map(({ id }) => id), ["fn1-1", "fnref1-1", "fn2"]);
+  assert.equal(output.match(/id="fn1"/g)?.length, 1);
+  assert.equal(output.match(/id="fnref1"/g)?.length, 1);
+  assert.match(output, /data-anchor="fn1"/);
+  assert.match(output, /data-anchor="fnref1"/);
+});

@@ -518,6 +518,13 @@ export function markdown(source, add, image, link, meta = null) {
       })
       .join("");
   const usedSlugs = new Set();
+  for (const token of tokens) {
+    if (token.type === "footnote_open") usedSlugs.add(`fn${token.meta.id + 1}`);
+    if (token.type === "footnote_anchor") {
+      const { id, subId } = token.meta;
+      usedSlugs.add(`fnref${id + 1}${subId > 0 ? `:${subId}` : ""}`);
+    }
+  }
   let listDepth = 0;
   let quoteDepth = 0;
   const itemStack = [];
