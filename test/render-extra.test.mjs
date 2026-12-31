@@ -43,3 +43,12 @@ test("multiline Setext headings preserve word boundaries in the outline", () => 
   assert.match(output, /First line<br>\nsecond line\nthird line/);
   assert.deepEqual(parts, [source]);
 });
+
+test("CR line endings preserve source ranges and shield fenced code from math", () => {
+  const code = "```txt\r$x$\r```";
+  const { parts, output } = preview("a\rb\r\r" + code + "\r\rc");
+  assert.deepEqual(parts, ["a\rb", code, "c"]);
+  assert.match(output, /<p data-edit="2">c<\/p>/);
+  assert.match(output, /\$x\$/);
+  assert.doesNotMatch(output, /class="formula"/);
+});

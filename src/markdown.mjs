@@ -368,16 +368,17 @@ function mask(source, add) {
       html: `<details class="frontmatter" data-edit="${fmId}"><summary>Frontmatter</summary><pre><code>${escape(fmBody)}</code></pre></details>\n`,
     };
     out += fmPlaceholder;
-    for (const m of rawFm.matchAll(/\n/g)) {
-      out += "\n";
-      starts.push(m.index + 1);
+    for (const m of rawFm.matchAll(/\r\n?|\n/g)) {
+      out += m[0];
+      starts.push(m.index + m[0].length);
     }
     i = rawFm.length;
   }
 
   const bodySource = source.slice(i);
   const bodyLines = [i];
-  for (const m of bodySource.matchAll(/\n/g)) bodyLines.push(i + m.index + 1);
+  for (const m of bodySource.matchAll(/\r\n?|\n/g))
+    bodyLines.push(i + m.index + m[0].length);
   const code = new Map();
   for (const t of md.parse(bodySource, {})) {
     if (["code_block", "fence"].includes(t.type))
@@ -388,7 +389,8 @@ function mask(source, add) {
   function copy(end) {
     for (; i < end; i++) {
       out += source[i];
-      if (source[i] === "\n") starts.push(i + 1);
+      if (source[i] === "\n" || (source[i] === "\r" && source[i + 1] !== "\n"))
+        starts.push(i + 1);
     }
   }
   while (i < source.length) {
@@ -431,8 +433,12 @@ function mask(source, add) {
     while (j < source.length) {
       if (source.startsWith(close, j) || source[j] === "`") break;
       if (
-        source[j] === "\n" &&
-        (!display || code.has(j + 1) || /^\s*\n/.test(source.slice(j + 1)))
+        /[\r\n]/.test(source[j]) &&
+        (!display ||
+          code.has(j + (source.startsWith("\r\n", j) ? 2 : 1)) ||
+          /^[ \t]*[\r\n]/.test(
+            source.slice(j + (source.startsWith("\r\n", j) ? 2 : 1)),
+          ))
       )
         break;
       j += source[j] === "\\" ? 2 : 1;
