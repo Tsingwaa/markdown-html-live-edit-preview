@@ -318,6 +318,16 @@ function formula(body, display, id) {
   return '<span class="formula" data-edit="' + id + '">' + content + "</span>";
 }
 
+function inlineLabel(tokens) {
+  return tokens
+    .map((token) => {
+      if (token.type === "text" || token.type === "code_inline") return token.content;
+      if (token.type === "image") return inlineLabel(token.children ?? []);
+      return "";
+    })
+    .join("");
+}
+
 function highlightCode(rawCode, rawLang) {
   const lang = rawLang.trim().split(/\s+/)[0] || "";
   if (lang && hljs.getLanguage(lang)) {
@@ -511,16 +521,11 @@ export function markdown(source, add, image, link, meta = null) {
     // Heading IDs and outline extraction.
     if (t.type === "heading_open" && tokens[idx + 1]?.type === "inline") {
       const children = tokens[idx + 1].children ?? [];
-      const plain = children
-        .filter((c) => c.type === "text" || c.type === "code_inline")
-        .map((c) =>
-          c.content.replace(mathTokenRe, (_, n) =>
-            (rawValues[Number(n)] ?? "")
-              .replace(/^(?:\$\$?|\\\[|\\\()|(?:\$\$?|\\\]|\\\))$/g, "")
-              .trim(),
-          ),
-        )
-        .join("");
+      const plain = inlineLabel(children).replace(mathTokenRe, (_, n) =>
+        (rawValues[Number(n)] ?? "")
+          .replace(/^(?:\$\$?|\\\[|\\\()|(?:\$\$?|\\\]|\\\))$/g, "")
+          .trim(),
+      );
       const base = slugify(plain) || "section";
       let id = base;
       let suffix = 1;
