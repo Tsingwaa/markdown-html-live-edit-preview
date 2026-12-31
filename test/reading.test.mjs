@@ -78,3 +78,9 @@ test('outline search matches equivalent Unicode forms',()=>{
  const search=d.querySelector('.toc-search'); search.value='cafe\u0301 a'; search.dispatchEvent(new w.Event('input'));
  assert.equal(d.querySelector('.toc-list li').hidden,false); close();
 });
+
+test('refresh retains focus on the same outline heading',()=>{
+ const {d,send,close}=setup(); send(); d.querySelector('.btn-outline').click();
+ d.querySelectorAll('.toc-link')[1].focus(); send();
+ assert.equal(d.activeElement.dataset.tocId,'two'); close();
+});

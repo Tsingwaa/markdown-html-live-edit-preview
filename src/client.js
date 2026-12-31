@@ -316,6 +316,8 @@ import { htmlPage, textHit } from "./page.mjs";
     const prevScroll = toc.scrollTop;
     const searchValue = toc.querySelector(".toc-search")?.value ?? "";
     const searchFocused = document.activeElement === toc.querySelector(".toc-search");
+    const focusedId = document.activeElement?.classList.contains("toc-link")
+      ? document.activeElement.dataset.tocId : null;
     toc.replaceChildren();
     if (!headings?.length) {
       toc.hidden = true;
@@ -415,6 +417,8 @@ import { htmlPage, textHit } from "./page.mjs";
     toc.append(header, search, list, empty);
     filter();
     if (searchFocused) search.focus({ preventScroll: true });
+    else if (focusedId != null)
+      [...list.querySelectorAll(".toc-link")].find((link) => link.dataset.tocId === focusedId)?.focus({ preventScroll: true });
     toc.scrollTop = prevScroll;
   }
 
