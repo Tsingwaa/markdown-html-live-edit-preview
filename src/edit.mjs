@@ -88,6 +88,11 @@ export function editShortcut(input, event) {
       line.replace(/^( {0,3})(?:#{1,6}(?:[ \t]+|$))?/, "$1" + "#".repeat(Number(digit)) + " ")));
     return true;
   }
+  if (mod && event.shiftKey && (event.code === "Digit0" || key === "0")) {
+    formatLines(input, lines => lines.map(line =>
+      line.replace(/^( {0,3})#{1,6}(?:[ \t]+|$)/, "$1")));
+    return true;
+  }
   return false; // unbound
 }
 

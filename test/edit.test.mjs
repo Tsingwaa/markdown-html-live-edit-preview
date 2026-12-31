@@ -69,3 +69,7 @@ test("change selected heading levels", () => {
   const r = run("# A\nB\nC", 0, 6, "@", { shiftKey: true, code: "Digit2" });
   assert.equal(r.value, "## A\n## B\nC");
 });
+
+test("convert headings to paragraphs", () => {
+  assert.equal(run("  ### Title\n#tag", 0, 16, "0", { shiftKey: true }).value, "  Title\n#tag");
+});
