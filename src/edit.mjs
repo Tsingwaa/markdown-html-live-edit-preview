@@ -87,9 +87,9 @@ function continueLine(input) {
   if (caret !== end) return false;
   const from = value.slice(0, caret).lastIndexOf("\n") + 1;
   const prefix = value.slice(from, caret);
-  const item = /^([ \t]*)([-+*]|\d{1,9}[.)])([ \t]+)(.*)$/.exec(prefix);
   const quote = /^(?: {0,3}>[ \t]?)+/.exec(prefix)?.[0] || "";
-  if (!item && !quote || insideCodeFence(value.slice(0, from))) return false;
+  const item = /^([ \t]*)([-+*]|\d{1,9}[.)])([ \t]+)(.*)$/.exec(prefix.slice(quote.length));
+  if ((!item && !quote) || insideCodeFence(value.slice(0, from))) return false;
   if (!item) {
     const body = prefix.slice(quote.length);
     if (!body.trim() && (caret === value.length || value[caret] === "\n")) {
@@ -104,7 +104,7 @@ function continueLine(input) {
     const newline = value.indexOf("\n", caret);
     const to = newline < 0 ? value.length : newline;
     if (value.slice(caret, to).trim()) return false;
-    write(input, from, to, "", from);
+    write(input, from, to, quote, from + quote.length);
     return true;
   }
   let marker = item[2];
@@ -115,7 +115,7 @@ function continueLine(input) {
     marker = nextNumber.padStart(digits.length, "0") + marker.at(-1);
   }
   const task = /^\[[ xX]\]([ \t]+|$)/.exec(item[4]);
-  const next = "\n" + item[1] + marker + item[3] + (task ? "[ ]" + (task[1] || " ") : "");
+  const next = "\n" + quote + item[1] + marker + item[3] + (task ? "[ ]" + (task[1] || " ") : "");
   write(input, caret, end, next, caret + next.length);
   return true;
 }

@@ -132,3 +132,9 @@ test("continue nested quote or exit one level", () => {
   assert.equal(run("> > hi", 6, 6, "Enter", o).value, "> > hi\n> > ");
   assert.equal(run("> > ", 4, 4, "Enter", o).value, "> ");
 });
+
+test("continue task lists inside block quotes", () => {
+  const o = { ctrlKey: false };
+  assert.equal(run("> 2) [x] hi", 11, 11, "Enter", o).value, "> 2) [x] hi\n> 3) [ ] ");
+  assert.equal(run("> - ", 4, 4, "Enter", o).value, "> ");
+});
