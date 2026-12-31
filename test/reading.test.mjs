@@ -111,3 +111,13 @@ test('enter in the filter jumps to the first matching heading',()=>{
  search.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
  assert.equal(jumped,true); assert.equal(d.querySelector('.toc-active').textContent,'Two'); close();
 });
+
+test('copy announces pending work and ignores an older result',async()=>{
+ const {w,d,send,close}=setup(); let settle; let calls=0;
+ Object.defineProperty(w.navigator,'clipboard',{value:{writeText:()=>++calls===1?new Promise(r=>settle=r):Promise.reject(Error('denied'))}});
+ send({output:'<div class="code-wrap"><code>x</code><button class="copy-code">Copy</button></div>'});
+ const button=d.querySelector('.copy-code'); button.click(); await Promise.resolve();
+ assert.equal(button.textContent,'Copying…'); assert.equal(button.getAttribute('aria-busy'),'true');
+ button.click(); await new Promise(r=>setTimeout(r,0)); assert.equal(button.textContent,'Copy failed');
+ settle(); await new Promise(r=>setTimeout(r,0)); assert.equal(button.textContent,'Copy failed'); assert.equal(button.hasAttribute('aria-busy'),false); close();
+});

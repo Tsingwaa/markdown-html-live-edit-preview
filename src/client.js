@@ -616,11 +616,14 @@ import { htmlPage, textHit } from "./page.mjs";
       copySequence.set(copyBtn, sequence);
       clearTimeout(copyTimers.get(copyBtn));
       copyBtn.setAttribute("aria-live", "polite");
+      copyBtn.setAttribute("aria-busy", "true");
+      copyBtn.textContent = "Copying…";
       Promise.resolve().then(() => {
         if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
         return navigator.clipboard.writeText(code);
       }).then(() => "Copied", () => "Copy failed").then((label) => {
         if (!copyBtn.isConnected || copySequence.get(copyBtn) !== sequence) return;
+        copyBtn.removeAttribute("aria-busy");
         copyBtn.textContent = label;
         copyTimers.set(copyBtn, setTimeout(() => {
           if (copyBtn.isConnected) copyBtn.textContent = original;
