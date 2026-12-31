@@ -423,8 +423,11 @@ import { htmlPage, textHit } from "./page.mjs";
     if (searchFocused) {
       search.focus({ preventScroll: true });
       search.setSelectionRange(...searchSelection);
-    } else if (focusedId != null)
-      [...list.querySelectorAll(".toc-link")].find((link) => link.dataset.tocId === focusedId)?.focus({ preventScroll: true });
+    } else if (focusedId != null) {
+      const target = [...list.querySelectorAll("li:not([hidden]) .toc-link")]
+        .find((link) => link.dataset.tocId === focusedId);
+      (target ?? search).focus({ preventScroll: true });
+    }
     toc.scrollTop = prevScroll;
   }
 

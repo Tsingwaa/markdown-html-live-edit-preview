@@ -97,3 +97,9 @@ test('outline search does not intercept IME composition keys',()=>{
  search.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true,isComposing:true}));
  assert.equal(search.value,'one'); assert.equal(d.querySelector('#toc').hidden,false); close();
 });
+
+test('focus falls back to search when the focused heading disappears',()=>{
+ const {d,send,close}=setup(); send(); d.querySelector('.btn-outline').click();
+ d.querySelectorAll('.toc-link')[1].focus(); send({headings:[{level:1,id:'one',text:'One'}]});
+ assert.equal(d.activeElement,d.querySelector('.toc-search')); close();
+});
