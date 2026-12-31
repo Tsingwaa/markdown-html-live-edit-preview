@@ -62,6 +62,11 @@ function formatLines(input, transform) {
   write(input, from, to, text, move(start), move(end));
 }
 
+const listPrefix = /^(\s*)(?:[-+*]|\d{1,9}[.)])[ \t]+/;
+function listLine(line, marker) {
+  return line.replace(/^(\s*)(?:(?:[-+*]|\d{1,9}[.)])[ \t]+)?/, "$1" + marker);
+}
+
 export function editShortcut(input, event) {
   if (event.isComposing || event.keyCode === 229 || event.altKey) return false;
   const mod = event.metaKey || event.ctrlKey;
@@ -98,6 +103,13 @@ export function editShortcut(input, event) {
     formatLines(input, lines => {
       const remove = lines.every(line => quoted.test(line));
       return lines.map(line => remove ? line.replace(quoted, "$1") : "> " + line);
+    });
+    return true;
+  }
+  if (mod && event.shiftKey && (event.code === "Digit8" || key === "8")) {
+    formatLines(input, lines => {
+      const remove = lines.every(line => /^\s*[-+*][ \t]+/.test(line));
+      return lines.map(line => remove ? line.replace(listPrefix, "$1") : listLine(line, "- "));
     });
     return true;
   }

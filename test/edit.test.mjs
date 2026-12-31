@@ -79,3 +79,9 @@ test("toggle multiline block quote", () => {
   assert.equal(run("a\nb", 0, 3, ">", o).value, "> a\n> b");
   assert.equal(run("> a\n> b", 0, 7, ">", o).value, "a\nb");
 });
+
+test("toggle bullet list preserving indentation", () => {
+  const o = { shiftKey: true, code: "Digit8" };
+  assert.equal(run("a\n  2. b", 0, 8, "*", o).value, "- a\n  - b");
+  assert.equal(run("* a\n+ b", 0, 7, "*", o).value, "a\nb");
+});
