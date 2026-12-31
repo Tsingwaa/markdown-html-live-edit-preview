@@ -88,8 +88,8 @@ test("nested blockquotes render alert titles without adding nested edit ranges",
 test("an unclosed frontmatter candidate with many CRLF lines renders as Markdown", () => {
   const lines = "ordinary line\r\n".repeat(1000);
   const { parts, output } = preview("---\r\n\r\n" + lines);
-  assert.deepEqual(parts, [lines.trimEnd()]);
-  assert.match(output, /^<hr>\n<p data-edit="0">ordinary line/);
+  assert.deepEqual(parts, ["---", lines.trimEnd()]);
+  assert.match(output, /^<hr data-edit="0">\n<p data-edit="1">ordinary line/);
   assert.doesNotMatch(output, /class="frontmatter"/);
 });
 
@@ -254,4 +254,12 @@ test("automatic links show their URL literally while manual link labels can rend
   assert.match(output, />https:\/\/example\.invalid\/\$y\$<\/a>/);
   assert.equal(output.match(/class="formula"/g)?.length, 1);
   assert.deepEqual(parts, [source, "$z$"]);
+});
+
+test("thematic breaks can be edited from their original source ranges", () => {
+  const source = "Intro\r\n\r\n* * *  \r\n\r\n> Context\r\n>\r\n> ---";
+  const { output, parts } = preview(source);
+  assert.deepEqual(parts, ["Intro", "* * *  ", "> Context\r\n>\r\n> ---"]);
+  assert.match(output, /<hr data-edit="1">/);
+  assert.match(output, /<blockquote data-edit="2">\n<p>Context<\/p>\n<hr>/);
 });

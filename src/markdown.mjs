@@ -683,6 +683,7 @@ export function markdown(source, add, image, link, meta = null) {
       !quoteDepth &&
       ([
         "heading_open",
+        "hr",
         "list_item_open",
         "code_block",
         "fence",
