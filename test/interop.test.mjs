@@ -86,3 +86,9 @@ test("静态页面支持旧式命名锚点定位", () => {
   assert.match(page, /name="A B"/);
   assert.match(page, /data-mdhtml-anchor="A%20B"/);
 });
+
+test("保留进度条、仪表和数字控件的值域", () => {
+  const page = render('<progress max="250" value="125"></progress><meter min="10" low="20" high="70" optimum="75" max="80"></meter>');
+  assert.match(page, /max="250" value="125"/);
+  assert.match(page, /low="20" high="70" optimum="75"/);
+});
