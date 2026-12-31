@@ -192,6 +192,11 @@ export function editShortcut(input, event) {
     return true;
   }
   if (!mod && !event.shiftKey && key === "enter") return continueLine(input);
+  if (!mod && key === "tab") {
+    formatLines(input, lines => lines.map(line =>
+      event.shiftKey ? line.replace(/^(?:  |\t| )/, "") : "  " + line));
+    return true;
+  }
   return false; // unbound
 }
 

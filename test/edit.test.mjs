@@ -138,3 +138,11 @@ test("continue task lists inside block quotes", () => {
   assert.equal(run("> 2) [x] hi", 11, 11, "Enter", o).value, "> 2) [x] hi\n> 3) [ ] ");
   assert.equal(run("> - ", 4, 4, "Enter", o).value, "> ");
 });
+
+test("indent excludes unselected next line", () => {
+  const o = { ctrlKey: false };
+  const r = run("one\ntwo\nthree", 0, 8, "Tab", o);
+  assert.deepEqual([r.value, r.end], ["  one\n  two\nthree", 12]);
+  assert.equal(run("\nnext", 0, 0, "Tab", o).value, "  \nnext");
+  assert.equal(run("abc", 0, 1, "Tab").handled, false);
+});

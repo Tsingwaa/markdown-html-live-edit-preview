@@ -436,36 +436,6 @@ import { htmlPage, textHit } from "./page.mjs";
       if (el) startHtml(el, id);
     }
   }
-  function indentSelection(input, outdent) {
-    const value = input.value;
-    const start = input.selectionStart;
-    const end = input.selectionEnd;
-    const lineStart = value.lastIndexOf("\n", Math.max(0, start - 1)) + 1;
-    const lineEndIdx = value.indexOf("\n", end);
-    const lineEnd = lineEndIdx === -1 ? value.length : lineEndIdx;
-    const block = value.slice(lineStart, lineEnd);
-    const lines = block.split("\n");
-    let firstDelta = 0;
-    let totalDelta = 0;
-    const updated = lines.map((line, idx) => {
-      if (outdent) {
-        const m = /^(  |\t| )/.exec(line);
-        if (!m) return line;
-        const removed = m[1].length;
-        if (idx === 0) firstDelta = -removed;
-        totalDelta -= removed;
-        return line.slice(removed);
-      }
-      if (idx === 0) firstDelta = 2;
-      totalDelta += 2;
-      return "  " + line;
-    });
-    input.setRangeText(updated.join("\n"), lineStart, lineEnd, "preserve");
-    const nextStart = Math.max(lineStart, start + firstDelta);
-    const nextEnd = Math.max(nextStart, end + totalDelta);
-    input.setSelectionRange(nextStart, nextEnd);
-    input.dispatchEvent(new InputEvent("input", { bubbles: true }));
-  }
   function start(target) {
     const id = Number(target.dataset.edit);
     if (!doc.ranges[id]) return;
@@ -521,11 +491,6 @@ import { htmlPage, textHit } from "./page.mjs";
       if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
         commit(false);
-        return;
-      }
-      if (e.key === "Tab" && !inline) {
-        e.preventDefault();
-        indentSelection(input, e.shiftKey);
         return;
       }
       if (!inline && editShortcut(input, e)) e.preventDefault();
