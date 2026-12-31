@@ -354,15 +354,17 @@ function mask(source, add) {
     i = 0;
   let frontmatter = null;
 
-  const fmMatch =
-    /^---(?:\r\n?|\n)((?:[^\r\n]*(?:\r\n?|\n))*?)---(?:\r\n?|\n|$)/.exec(source);
+  const fmOpen = /^---(?:\r\n?|\n)/.exec(source);
+  const fmClose = /(?:^|[\r\n])---(?:\r\n?|\n|$)/g;
+  fmClose.lastIndex = fmOpen ? fmOpen[0].length - 1 : 0;
+  const fmMatch = fmOpen && fmClose.exec(source);
   if (fmMatch) {
-    const rawFm = fmMatch[0];
-    let trimmedEnd = rawFm.length;
-    while (trimmedEnd > 0 && /[\r\n]/.test(source[trimmedEnd - 1]))
-      trimmedEnd--;
-    const fmId = add(0, trimmedEnd);
-    const fmBody = fmMatch[1].replace(/(?:\r\n?|\n)$/, "");
+    const closeStart = fmMatch.index + 1;
+    const rawFm = source.slice(0, fmClose.lastIndex);
+    const fmId = add(0, closeStart + 3);
+    const fmBody = source
+      .slice(fmOpen[0].length, closeStart)
+      .replace(/(?:\r\n?|\n)$/, "");
     const fmPlaceholder = prefix + "FMZ";
     frontmatter = {
       placeholder: fmPlaceholder,

@@ -84,3 +84,11 @@ test("nested blockquotes render alert titles without adding nested edit ranges",
   assert.match(output, /<p class="markdown-alert-title">Tip<\/p>/);
   assert.match(output, /<p>Nested advice<\/p>/);
 });
+
+test("an unclosed frontmatter candidate with many CRLF lines renders as Markdown", () => {
+  const lines = "ordinary line\r\n".repeat(1000);
+  const { parts, output } = preview("---\r\n\r\n" + lines);
+  assert.deepEqual(parts, [lines.trimEnd()]);
+  assert.match(output, /^<hr>\n<p data-edit="0">ordinary line/);
+  assert.doesNotMatch(output, /class="frontmatter"/);
+});
