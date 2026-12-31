@@ -1,3 +1,4 @@
+import { editShortcut } from "./edit.mjs";
 import { prepareTables } from "./tables.mjs";
 import { htmlPage, textHit } from "./page.mjs";
 (() => {
@@ -435,19 +436,6 @@ import { htmlPage, textHit } from "./page.mjs";
       if (el) startHtml(el, id);
     }
   }
-  function wrapSelection(input, before, after) {
-    const s = input.selectionStart;
-    const e = input.selectionEnd;
-    const selected = input.value.slice(s, e);
-    const replacement = before + selected + after;
-    input.setRangeText(replacement, s, e, "select");
-    if (s === e) {
-      input.setSelectionRange(s + before.length, s + before.length);
-    } else {
-      input.setSelectionRange(s + before.length, e + before.length);
-    }
-    input.dispatchEvent(new InputEvent("input", { bubbles: true }));
-  }
   function indentSelection(input, outdent) {
     const value = input.value;
     const start = input.selectionStart;
@@ -537,19 +525,7 @@ import { htmlPage, textHit } from "./page.mjs";
         indentSelection(input, e.shiftKey);
         return;
       }
-      if ((e.metaKey || e.ctrlKey) && !inline && !e.altKey) {
-        const k = e.key.toLowerCase();
-        if (k === "b") {
-          e.preventDefault();
-          wrapSelection(input, "**", "**");
-        } else if (k === "i") {
-          e.preventDefault();
-          wrapSelection(input, "*", "*");
-        } else if (k === "e") {
-          e.preventDefault();
-          wrapSelection(input, "`", "`");
-        }
-      }
+      if (!inline && editShortcut(input, e)) e.preventDefault();
     });
     update();
     input.focus({ preventScroll: true });

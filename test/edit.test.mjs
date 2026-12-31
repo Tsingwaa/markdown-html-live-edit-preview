@@ -1,0 +1,22 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { JSDOM } from "jsdom";
+import { editShortcut } from "../src/edit.mjs";
+
+const window = new JSDOM().window;
+globalThis.InputEvent = window.InputEvent;
+function run(value, start, end, key, options = {}) {
+  const input = window.document.createElement("textarea");
+  input.value = value;
+  input.setSelectionRange(start, end, options.direction);
+  let changes = 0;
+  input.addEventListener("input", () => changes++);
+  const handled = editShortcut(input, { key, ctrlKey: true, ...options });
+  return { value: input.value, start: input.selectionStart, end: input.selectionEnd,
+    direction: input.selectionDirection, handled, changes };
+}
+
+test("toggle bold on selected content", () => {
+  const r = run("**选区**", 2, 4, "b");
+  assert.deepEqual([r.value, r.start, r.end, r.changes], ["选区", 0, 2, 1]);
+});

@@ -1,0 +1,27 @@
+function write(input, from, to, text, start, end = start) {
+  input.setRangeText(text, from, to, "end");
+  input.setSelectionRange(start, end);
+  input.dispatchEvent(new InputEvent("input", { bubbles: true }));
+}
+
+function inlineFormat(input, mark) {
+  const { value, selectionStart: start, selectionEnd: end } = input;
+  const selected = value.slice(start, end);
+  if (mark === "**" && value.slice(0, start).endsWith(mark) && value.slice(end).startsWith(mark)) {
+    write(input, start - mark.length, end + mark.length, selected, start - mark.length, end - mark.length);
+    return;
+  }
+  write(input, start, end, mark + selected + mark, start + mark.length, end + mark.length);
+}
+
+export function editShortcut(input, event) {
+  if (event.isComposing || event.keyCode === 229 || event.altKey) return false;
+  const mod = event.metaKey || event.ctrlKey;
+  const key = event.key.toLowerCase();
+  const marks = { b: "**", i: "*", e: "`" };
+  if (mod && !event.shiftKey && Object.hasOwn(marks, key)) {
+    inlineFormat(input, marks[key]);
+    return true;
+  }
+  return false; // unbound
+}
