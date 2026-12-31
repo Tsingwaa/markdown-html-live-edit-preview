@@ -183,7 +183,7 @@ function sanitizeSvgBlock(raw) {
 
 // Sanitize embedded HTML while preserving split container open/close tags
 // (such as <details><summary>...</summary> ...markdown... </details>).
-function sanitizeMdHtml(raw, image, link, extraOnFirstOpen = null) {
+function sanitizeMdHtml(raw, image, link, extraOnFirstOpen = null, restoreAttrs = (attrs) => attrs) {
   let out = "";
   let i = 0;
   let injectedFirst = false;
@@ -268,7 +268,10 @@ function sanitizeMdHtml(raw, image, link, extraOnFirstOpen = null) {
       i = afterTag;
       continue;
     }
-    const parsedAttrs = parseRawAttrs(rawAttrStr || "");
+    const parsedAttrs = parseRawAttrs(rawAttrStr || "").map((attr) => ({
+      ...attr,
+      value: restoreAttrs(attr.value),
+    }));
     const extra =
       !injectedFirst && extraOnFirstOpen ? extraOnFirstOpen : [];
     if (extra.length) injectedFirst = true;
@@ -741,14 +744,14 @@ export function markdown(source, add, image, link, meta = null) {
       const raw = t.content;
       const isBareClose = /^\s*<\/[a-z][a-z0-9-]*\s*>\s*$/i.test(raw);
       const canEdit = !listDepth && !quoteDepth && t.map && !isBareClose;
-      const sanitized = sanitizeMdHtml(raw, image, link);
+      const sanitized = sanitizeMdHtml(raw, image, link, null, literalMath);
       if (canEdit && sanitized.trim()) {
         const id = span(t);
         if (isBalancedHtml(sanitized)) {
           t.content = `<div class="md-html-block" data-edit="${id}">${expandMathInTextNodes(sanitized)}</div>\n`;
         } else {
           t.content = expandMathInTextNodes(
-            sanitizeMdHtml(raw, image, link, [["data-edit", id]]),
+            sanitizeMdHtml(raw, image, link, [["data-edit", id]], literalMath),
           );
         }
       } else {
@@ -840,7 +843,7 @@ export function markdown(source, add, image, link, meta = null) {
           return {
             ...c,
             content: expandMathInTextNodes(
-              sanitizeMdHtml(c.content, image, link),
+              sanitizeMdHtml(c.content, image, link, null, literalMath),
             ),
           };
         }

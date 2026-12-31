@@ -177,3 +177,14 @@ test("dollar-delimited text in Markdown link and image destinations remains lite
   assert.deepEqual(parts, [source.split("\n\n")[0]]);
   assert.doesNotMatch(output, /class="formula"|MATH[a-f0-9]+Z/);
 });
+
+test("HTML link and image resolvers receive literal attribute values with dollars", () => {
+  const source = '<div><a href="ref$x$.md">Read</a><img src="a$y$.png" alt="Try $z$"></div>';
+  const { output, images, links, parts } = preview(source);
+  assert.deepEqual(images, ["a$y$.png"]);
+  assert.deepEqual(links, ["ref$x$.md"]);
+  assert.match(output, /title="ref\$x\$\.md"/);
+  assert.match(output, /alt="Try \$z\$"/);
+  assert.deepEqual(parts, [source]);
+  assert.doesNotMatch(output, /class="formula"|MATH[a-f0-9]+Z/);
+});
