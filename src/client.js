@@ -396,7 +396,7 @@ import { htmlPage, textHit } from "./page.mjs";
     }
     search.addEventListener("input", filter);
     search.addEventListener("keydown", (event) => {
-      if (event.isComposing) return;
+      if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
       if (event.key === "Escape" && search.value) {
         event.preventDefault();
         event.stopPropagation();
@@ -417,6 +417,7 @@ import { htmlPage, textHit } from "./page.mjs";
       }
     });
     list.addEventListener("keydown", (event) => {
+      if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
       if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
       const visible = [...list.querySelectorAll("li:not([hidden]) .toc-link")];
       const index = visible.indexOf(document.activeElement);

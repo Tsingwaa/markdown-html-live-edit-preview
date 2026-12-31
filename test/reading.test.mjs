@@ -147,3 +147,9 @@ test('copy feedback updates the existing accessible name',async()=>{
  const button=d.querySelector('.copy-code'); button.click(); assert.equal(button.getAttribute('aria-label'),'Copying code');
  await new Promise(r=>setTimeout(r,0)); assert.equal(button.getAttribute('aria-label'),'Code copied'); close();
 });
+
+test('outline keyboard navigation leaves modified shortcuts alone',()=>{
+ const {w,d,send,close}=setup(); send(); d.querySelector('.btn-outline').click();
+ const first=d.querySelector('.toc-link'); first.focus(); const event=new w.KeyboardEvent('keydown',{key:'End',ctrlKey:true,bubbles:true,cancelable:true});
+ first.dispatchEvent(event); assert.equal(event.defaultPrevented,false); assert.equal(d.activeElement,first); close();
+});
