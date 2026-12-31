@@ -17,6 +17,10 @@ function inlineFormat(input, mark) {
     write(input, start - mark.length, end + mark.length, selected, start - mark.length, end - mark.length);
     return;
   }
+  if (mark === "`" && selected.includes("`")) {
+    const longest = Math.max(...Array.from(selected.matchAll(/`+/g), match => match[0].length));
+    mark = "`".repeat(longest + 1);
+  }
   write(input, start, end, mark + selected + mark, start + mark.length, end + mark.length);
 }
 

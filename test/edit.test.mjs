@@ -33,3 +33,7 @@ test("toggle italic independently of strong emphasis", () => {
 test("toggle code delimiter", () => {
   assert.equal(run("a `cmd` b", 3, 6, "e").value, "a cmd b");
 });
+
+test("use delimiter longer than code contents", () => {
+  assert.equal(run("a``b", 0, 4, "e").value, "```a``b```");
+});
