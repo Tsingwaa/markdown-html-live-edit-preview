@@ -93,6 +93,14 @@ export function editShortcut(input, event) {
       line.replace(/^( {0,3})#{1,6}(?:[ \t]+|$)/, "$1")));
     return true;
   }
+  if (mod && event.shiftKey && (key === "." || event.code === "Period")) {
+    const quoted = /^( {0,3})> ?/;
+    formatLines(input, lines => {
+      const remove = lines.every(line => quoted.test(line));
+      return lines.map(line => remove ? line.replace(quoted, "$1") : "> " + line);
+    });
+    return true;
+  }
   return false; // unbound
 }
 

@@ -73,3 +73,9 @@ test("change selected heading levels", () => {
 test("convert headings to paragraphs", () => {
   assert.equal(run("  ### Title\n#tag", 0, 16, "0", { shiftKey: true }).value, "  Title\n#tag");
 });
+
+test("toggle multiline block quote", () => {
+  const o = { shiftKey: true, code: "Period" };
+  assert.equal(run("a\nb", 0, 3, ">", o).value, "> a\n> b");
+  assert.equal(run("> a\n> b", 0, 7, ">", o).value, "a\nb");
+});
