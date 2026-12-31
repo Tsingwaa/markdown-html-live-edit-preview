@@ -139,3 +139,8 @@ test("支持带引号的本地 SVG 颜料和裁剪引用", () => {
   assert.match(page, /#a/);
   assert.doesNotMatch(page, /example.com/);
 });
+
+test("还原 SVG 曲线、图案和遮罩的坐标参照系", () => {
+  const page = render('<svg><mask maskContentUnits="objectBoundingBox"/><pattern patternContentUnits="userSpaceOnUse"/><filter primitiveUnits="objectBoundingBox"/></svg>');
+  for (const key of ["maskContentUnits", "patternContentUnits", "primitiveUnits"]) assert.ok(page.includes(key));
+});
