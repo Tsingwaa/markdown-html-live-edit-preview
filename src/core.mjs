@@ -1,4 +1,4 @@
-import { isAbsolute, normalize, relative as pathRelative, resolve } from "node:path";
+import { isAbsolute, normalize, relative as pathRelative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const target = (uri) =>
@@ -112,7 +112,7 @@ export function parseLineSpec(pathPart, fragment = "") {
 export function isWithin(candidate, root) {
   if (!root) return false;
   const rel = pathRelative(resolve(root), resolve(candidate));
-  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+  return rel === "" || (rel !== ".." && !rel.startsWith(".." + sep) && !isAbsolute(rel));
 }
 
 const dataBitmapPattern =
