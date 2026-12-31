@@ -400,6 +400,12 @@ import { htmlPage, textHit } from "./page.mjs";
         event.stopPropagation();
         search.value = "";
         filter();
+      } else if (event.key === "Enter") {
+        const first = list.querySelector("li:not([hidden]) .toc-link");
+        if (first) {
+          event.preventDefault();
+          first.click();
+        }
       } else if (event.key === "ArrowDown") {
         const first = list.querySelector("li:not([hidden]) .toc-link");
         if (first) {

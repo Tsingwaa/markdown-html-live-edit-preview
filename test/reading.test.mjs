@@ -103,3 +103,11 @@ test('focus falls back to search when the focused heading disappears',()=>{
  d.querySelectorAll('.toc-link')[1].focus(); send({headings:[{level:1,id:'one',text:'One'}]});
  assert.equal(d.activeElement,d.querySelector('.toc-search')); close();
 });
+
+test('enter in the filter jumps to the first matching heading',()=>{
+ const {w,d,send,close}=setup(); send(); d.querySelector('.btn-outline').click();
+ let jumped=false; d.querySelector('#two').scrollIntoView=()=>{jumped=true};
+ const search=d.querySelector('.toc-search'); search.value='two'; search.dispatchEvent(new w.Event('input'));
+ search.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+ assert.equal(jumped,true); assert.equal(d.querySelector('.toc-active').textContent,'Two'); close();
+});
