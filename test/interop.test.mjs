@@ -133,3 +133,9 @@ test("SVG 模糊阴影支持局部泛光和混合图层", () => {
   assert.match(page, /feFlood flood-opacity=".5"/);
   assert.match(page, /feBlend mode="multiply"/);
 });
+
+test("支持带引号的本地 SVG 颜料和裁剪引用", () => {
+  const page = render(`<svg><path fill="url( '#a' )" filter="url('https://example.com/#bad')"/></svg>`);
+  assert.match(page, /#a/);
+  assert.doesNotMatch(page, /example.com/);
+});

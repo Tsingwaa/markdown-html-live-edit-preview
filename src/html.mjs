@@ -23,7 +23,7 @@ const svgAttrs = new Set(
     " ",
   ),
 );
-const localRef = /^url\(#[\w.:-]+\)$/;
+const localRef = /^url\(\s*(["']?)#[\w.:-]+\1\s*\)$/i;
 
 // Only static SVG. Never pass foreignObject, scripts, links, animation,
 // arbitrary CSS or external paint servers through to the child frame.
