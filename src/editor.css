@@ -907,3 +907,8 @@ body.vscode-high-contrast .hljs-built_in {
   outline: 2px solid var(--vscode-focusBorder, var(--md-accent));
   outline-offset: 2px;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .anchor-flash { animation: none; }
+  body.toc-open main, .toc-link { transition: none; }
+}
