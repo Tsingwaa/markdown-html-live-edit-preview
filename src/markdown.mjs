@@ -92,7 +92,7 @@ function parseRawAttrs(raw) {
   });
 }
 
-function buildSafeAttrs(tag, rawAttrs, image, link, extraAttrs = []) {
+function buildSafeAttrs(tag, rawAttrs, image, link) {
   const out = [];
   let hasTitle = false;
   let hrefVal;
@@ -147,7 +147,6 @@ function buildSafeAttrs(tag, rawAttrs, image, link, extraAttrs = []) {
       else out.push('data-link-blocked="1"');
     }
   }
-  for (const [k, v] of extraAttrs) out.push(`${k}="${escapeAttr(v)}"`);
   return out.length ? " " + out.join(" ") : "";
 }
 
@@ -172,10 +171,9 @@ function sanitizeSvgBlock(raw) {
 
 // Sanitize embedded HTML while preserving split container open/close tags
 // (such as <details><summary>...</summary> ...markdown... </details>).
-function sanitizeMdHtml(raw, image, link, extraOnFirstOpen = null, restoreAttrs = (attrs) => attrs) {
+function sanitizeMdHtml(raw, image, link, restoreAttrs, onFirstOpen) {
   let out = "";
   let i = 0;
-  let injectedFirst = false;
 
   while (i < raw.length) {
     const lt = raw.indexOf("<", i);
@@ -261,10 +259,11 @@ function sanitizeMdHtml(raw, image, link, extraOnFirstOpen = null, restoreAttrs 
       ...attr,
       value: restoreAttrs(attr.value),
     }));
-    const extra =
-      !injectedFirst && extraOnFirstOpen ? extraOnFirstOpen : [];
-    if (extra.length) injectedFirst = true;
-    const safeAttrStr = buildSafeAttrs(tag, parsedAttrs, image, link, extra);
+    const safeAttrStr = buildSafeAttrs(tag, parsedAttrs, image, link);
+    if (onFirstOpen) {
+      onFirstOpen(out.length + tag.length + 1 + safeAttrStr.length);
+      onFirstOpen = undefined;
+    }
     out += mdVoidTags.has(tag)
       ? `<${tag}${safeAttrStr}>`
       : isSelfClose
@@ -745,15 +744,19 @@ export function markdown(source, add, image, link, meta = null) {
       const raw = t.content;
       const isBareClose = /^\s*<\/[a-z][a-z0-9-]*\s*>\s*$/i.test(raw);
       const canEdit = !listDepth && !quoteDepth && t.map && !isBareClose;
-      const sanitized = sanitizeMdHtml(raw, image, link, null, literalMath);
+      let firstOpen;
+      const sanitized = sanitizeMdHtml(raw, image, link, literalMath, (offset) => {
+        firstOpen = offset;
+      });
       if (canEdit && sanitized.trim()) {
         const id = span(t);
         if (isBalancedHtml(sanitized)) {
           t.content = `<div class="md-html-block" data-edit="${id}">${expandMathInTextNodes(sanitized)}</div>\n`;
         } else {
-          t.content = expandMathInTextNodes(
-            sanitizeMdHtml(raw, image, link, [["data-edit", id]], literalMath),
-          );
+          const editable = firstOpen === undefined
+            ? sanitized
+            : sanitized.slice(0, firstOpen) + ` data-edit="${id}"` + sanitized.slice(firstOpen);
+          t.content = expandMathInTextNodes(editable);
         }
       } else {
         t.content = expandMathInTextNodes(sanitized);
@@ -852,7 +855,7 @@ export function markdown(source, add, image, link, meta = null) {
           return {
             ...c,
             content: expandMathInTextNodes(
-              sanitizeMdHtml(c.content, image, link, null, literalMath),
+              sanitizeMdHtml(c.content, image, link, literalMath),
               codeTags,
             ),
           };

@@ -224,3 +224,13 @@ test("embedded HTML attributes decode according to HTML rules and keep the first
   assert.deepEqual(parts, [source]);
   assert.doesNotMatch(output, /other\.md|&amp;copy;/);
 });
+
+test("split HTML containers register each link and image exactly once", () => {
+  const source = '<details><summary><a href="./guide.md">Guide</a><img src="a.png"></summary>\n\nRead **this**\n\n</details>';
+  const { output, parts, links, images } = preview(source);
+  assert.deepEqual(links, ["./guide.md"]);
+  assert.deepEqual(images, ["a.png"]);
+  assert.match(output, /<details data-edit="0"><summary>/);
+  assert.match(output, /data-link="0"/);
+  assert.deepEqual(parts, [source.split("\n\n")[0], "Read **this**"]);
+});
