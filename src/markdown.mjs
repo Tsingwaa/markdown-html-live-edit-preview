@@ -673,7 +673,7 @@ export function markdown(source, add, image, link, meta = null) {
       const id = span(t);
       t.attrSet("data-edit", String(id));
       if (t.type === "fence") {
-        const info = t.info.trim().toLowerCase();
+        const info = fenceLanguage(t.info).toLowerCase();
         if (info === "math") {
           t.type = "html_block";
           t.content = formula(t.content, true, id);
@@ -705,7 +705,7 @@ export function markdown(source, add, image, link, meta = null) {
 
     // Nested fence rendering inside lists/blockquotes (no nested data-edit).
     if (t.type === "fence") {
-      const info = t.info.trim().toLowerCase();
+      const info = fenceLanguage(t.info).toLowerCase();
       if (info === "math") {
         t.type = "html_block";
         t.content = formula(t.content, true, t.map ? span(t) : -1);

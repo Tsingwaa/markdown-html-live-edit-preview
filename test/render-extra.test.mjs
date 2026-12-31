@@ -129,3 +129,14 @@ test("Pandoc fenced language classes enable syntax highlighting", () => {
   assert.match(output, /class="hljs-built_in">print<\/span>/);
   assert.doesNotMatch(output, /Do not emit|id="example"/);
 });
+
+test("math and Mermaid fences accept trailing info and Pandoc language classes", () => {
+  const diagram = "~~~mermaid example\ngraph LR\nA-->B\n~~~";
+  const math = "~~~{.math #equation}\nx^2\n~~~";
+  const { output, parts } = preview(diagram + "\n\n> " + math.replaceAll("\n", "\n> "));
+  assert.match(output, /class="mermaid-block" data-edit="0"/);
+  assert.match(output, /<pre class="mermaid-source">graph LR\nA--&gt;B<\/pre>/);
+  assert.match(output, /class="formula"/);
+  assert.doesNotMatch(output, /class="error"|language-math|language-mermaid/);
+  assert.equal(parts[0], diagram);
+});
