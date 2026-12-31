@@ -226,9 +226,8 @@ button.toc-link {
   font-weight: 400;
   color: var(--md-ink);
   text-decoration: none;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
   font-size: 13px;
   line-height: 1.45;
   cursor: pointer;
