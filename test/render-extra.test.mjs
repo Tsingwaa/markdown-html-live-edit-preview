@@ -215,3 +215,12 @@ test("HTML pre and code elements keep dollar-delimited formulas as literal code"
   assert.equal(output.match(/class="formula"/g)?.length, 1);
   assert.deepEqual(parts, ["<pre>$x < y$</pre>", "Literal <code>$b$</code> followed by $c$.", "$c$"]);
 });
+
+test("embedded HTML attributes decode according to HTML rules and keep the first value", () => {
+  const source = '<a href="a&#x2e;md?axe=1&amp;beta=2" href="other.md" title="&copy; &quot;x&quot;">read</a>';
+  const { links, output, parts } = preview(source);
+  assert.deepEqual(links, ["a.md?axe=1&beta=2"]);
+  assert.match(output, /title="© &quot;x&quot;"/);
+  assert.deepEqual(parts, [source]);
+  assert.doesNotMatch(output, /other\.md|&amp;copy;/);
+});

@@ -81,26 +81,15 @@ function escapeAttr(value) {
     .replaceAll(">", "&gt;");
 }
 
-function decodeHtmlAttr(value) {
-  return value
-    .replaceAll("&quot;", '"')
-    .replaceAll("&#39;", "'")
-    .replaceAll("&lt;", "<")
-    .replaceAll("&gt;", ">")
-    .replaceAll("&amp;", "&");
-}
-
 function parseRawAttrs(raw) {
-  const result = [];
-  const re =
-    /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
-  let m;
-  while ((m = re.exec(raw))) {
-    const name = m[1].toLowerCase();
-    const val = m[2] ?? m[3] ?? m[4] ?? "";
-    result.push({ name, value: decodeHtmlAttr(val), hasValue: m[2] !== undefined || m[3] !== undefined || m[4] !== undefined });
-  }
-  return result;
+  const markup = `<div${raw}>`;
+  const node = parseFragment(markup, { sourceCodeLocationInfo: true }).childNodes[0];
+  const locations = node?.sourceCodeLocation?.attrs;
+  return (node?.attrs ?? []).map(({ name, value }) => {
+    const location = locations?.[name];
+    const original = location ? markup.slice(location.startOffset, location.endOffset) : "";
+    return { name, value, hasValue: original.includes("=") };
+  });
 }
 
 function buildSafeAttrs(tag, rawAttrs, image, link, extraAttrs = []) {
