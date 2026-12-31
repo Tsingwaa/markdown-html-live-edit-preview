@@ -53,3 +53,21 @@ export function editShortcut(input, event) {
   }
   return false; // unbound
 }
+
+export function pasteLink(input, event) {
+  const { value, selectionStart: start, selectionEnd: end } = input;
+  if (start === end || event.defaultPrevented || event.isComposing) return false;
+  const url = event.clipboardData?.getData("text/plain")?.trim();
+  if (!url || !/^https?:\/\/[^\s<>]+$/i.test(url)) return false;
+  try {
+    new URL(url);
+  } catch {
+    return false;
+  }
+  const label = linkLabel(value.slice(start, end));
+  const destination = url.replace(/[()\\]/g, ch =>
+    "%" + ch.charCodeAt(0).toString(16).toUpperCase());
+  const link = "[" + label + "](" + destination + ")";
+  write(input, start, end, link, start + link.length);
+  return true;
+}

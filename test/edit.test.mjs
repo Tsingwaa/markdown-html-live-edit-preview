@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
-import { editShortcut } from "../src/edit.mjs";
+import { editShortcut, pasteLink } from "../src/edit.mjs";
 
 const window = new JSDOM().window;
 globalThis.InputEvent = window.InputEvent;
@@ -53,4 +53,14 @@ test("insert link and focus next field", () => {
   const r = run("a[b]", 0, 4, "k");
   assert.deepEqual([r.value, r.start, r.end], ["[a\\[b\\]]()", 9, 9]);
   assert.equal(run("", 0, 0, "k").start, 1);
+});
+
+test("paste URL onto selected label", () => {
+  const input = window.document.createElement("textarea");
+  input.value = "Docs";
+  input.select();
+  const paste = text => pasteLink(input, { clipboardData: { getData: () => text } });
+  assert.equal(paste("arbitrary text"), false);
+  assert.equal(paste("https://example.org/a(b)"), true);
+  assert.equal(input.value, "[Docs](https://example.org/a%28b%29)");
 });

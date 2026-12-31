@@ -1,4 +1,4 @@
-import { editShortcut } from "./edit.mjs";
+import { editShortcut, pasteLink } from "./edit.mjs";
 import { prepareTables } from "./tables.mjs";
 import { htmlPage, textHit } from "./page.mjs";
 (() => {
@@ -513,6 +513,9 @@ import { htmlPage, textHit } from "./page.mjs";
       update();
       post("input", { id, value: input.value, seq: ++seq });
     };
+    if (!inline) input.addEventListener("paste", (e) => {
+      if (pasteLink(input, e)) e.preventDefault();
+    });
     input.addEventListener("keydown", (e) => {
       if (e.isComposing) return;
       if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
