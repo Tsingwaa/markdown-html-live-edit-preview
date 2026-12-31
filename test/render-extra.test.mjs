@@ -158,3 +158,10 @@ test("R Markdown and Quarto chunk language markers highlight source as static co
   assert.match(output, /<span class="hljs-keyword">return<\/span>/);
   assert.doesNotMatch(output, /echo=FALSE/);
 });
+
+test("footnotes expose their number and distinguish repeated backlinks", () => {
+  const { output } = preview("Read[^example] and reread[^example].\n\n[^example]: The note.");
+  assert.equal(output.match(/aria-label="Footnote 1"/g)?.length, 2);
+  assert.match(output, /data-anchor="fnref1".*aria-label="Back to reference 1 for footnote 1"/);
+  assert.match(output, /data-anchor="fnref1:1".*aria-label="Back to reference 2 for footnote 1"/);
+});

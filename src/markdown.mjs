@@ -23,14 +23,17 @@ const escape = md.utils.escapeHtml;
 md.renderer.rules.footnote_ref = (tokens, idx, options, env, slf) => {
   const id = slf.rules.footnote_anchor_name(tokens, idx, options, env, slf);
   const caption = slf.rules.footnote_caption(tokens, idx, options, env, slf);
+  const number = tokens[idx].meta.id + 1;
   let refid = id;
   if (tokens[idx].meta.subId > 0) refid += `:${tokens[idx].meta.subId}`;
-  return `<sup class="footnote-ref"><a href="#" data-anchor="fn${escape(id)}" id="fnref${escape(refid)}">${caption}</a></sup>`;
+  return `<sup class="footnote-ref"><a href="#" data-anchor="fn${escape(id)}" id="fnref${escape(refid)}" aria-label="Footnote ${number}">${caption}</a></sup>`;
 };
 md.renderer.rules.footnote_anchor = (tokens, idx, options, env, slf) => {
   let id = slf.rules.footnote_anchor_name(tokens, idx, options, env, slf);
-  if (tokens[idx].meta.subId > 0) id += `:${tokens[idx].meta.subId}`;
-  return ` <a href="#" data-anchor="fnref${escape(id)}" class="footnote-backref" aria-label="Back to reference">\u21a9\ufe0e</a>`;
+  const { id: index, subId } = tokens[idx].meta;
+  if (subId > 0) id += `:${subId}`;
+  const label = `Back to reference ${subId + 1} for footnote ${index + 1}`;
+  return ` <a href="#" data-anchor="fnref${escape(id)}" class="footnote-backref" aria-label="${label}">\u21a9\ufe0e</a>`;
 };
 
 const mdAllowedTags = new Set(
