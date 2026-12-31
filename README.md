@@ -21,6 +21,10 @@ Hidden previews release their Webview and rendering snapshot. Returning rebuilds
 
 ### Markdown features
 
+- **Block editing** — Enter continues a list, task or quote. Enter on an empty item exits it. Shift+Enter inserts a hard break. Paste a web URL over selected text to make a link.
+- **Shortcuts** — In a Markdown block, Cmd/Ctrl+K inserts a link. Cmd/Ctrl+Shift with 1–6 sets a heading, 0 clears it, 7–9 toggles numbered, bulleted or task lists, C checks tasks, X toggles strikethrough and the period key toggles quotes. IDE or OS shortcuts can take priority.
+- **Outline search** — Filter headings, use the arrow keys to browse, Enter to jump, and Esc to clear the filter or close the outline.
+
 - **Tables** — Short labels and dates keep their natural width up to 10em. Longer columns share the remaining space and wrap. On narrow screens, scroll horizontally within the table. The same sizing applies to plain HTML tables without author layout rules.
 - **Preview / Edit & Outline** — Toggle between live editing and read-only preview from the top toolbar. Open **Outline** to jump to headings (with globally unique ASCII and CJK slug IDs).
 - **Rich offline rendering** — Supports KaTeX math (`$…$`, `$$…$$`, `\(…\)`, `\[…\]`, and `math` fences), lazy-loaded Mermaid diagrams (CSP-nonce protected), `highlight.js` syntax highlighting with copy buttons, interactive GFM task list checkboxes (`- [ ]` / `- [x]`, including inside blockquotes; disabled in Preview), GitHub alerts (`[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]`, `[!CAUTION]`), collapsible YAML frontmatter preserving exact line offsets, and footnotes with internal anchor jumps.
@@ -46,7 +50,7 @@ Markdown (normal click) and static HTML (**Cmd/Ctrl-click** in Edit, normal clic
 
 - In-page heading/element anchors (`#section`, footnote refs) and cross-file anchors (`other.md#section`, `other.html#part`).
 - Relative paths (including `../`), absolute paths, workspace-root paths (`/docs/guide.md`), and `file://` URLs.
-- Line/column jumps (`#L10-L20`, `#L10C3`, `:10:5`), opening directly in the text editor without redirecting back to preview.
+- Line/column jumps (`#L10-L20`, `#L10-20`, `#L10C3`, `:10:5`, `:2:3-7:9`), opening directly in the text editor without redirecting back to preview.
 - External `http://`, `https://`, and `mailto:` links via the system default handler.
 - Non-blocking warnings on missing targets so editing continues uninterrupted. Alt-click a link in Markdown Edit mode to edit its source block.
 
@@ -67,6 +71,10 @@ The extension does not upload documents.
 隐藏预览时释放 Webview 和渲染快照。切回时会从 IDE 文档恢复静态视图和滚动位置，内联脚本需要重新手动启动。如果最后一次输入未得到写入确认，会显示可复制的只读草稿，避免覆盖新版文档。
 
 ### Markdown 能力
+
+- **块内编辑**支持回车续写列表、任务和引用。空项再次回车退出，Shift+Enter 插入硬换行。选中文字后粘贴网页地址即可创建链接。
+- **格式快捷键**在 Markdown 块编辑框中生效。Cmd/Ctrl+K 插入链接。按住 Cmd/Ctrl+Shift 后，1–6 设置标题，0 取消标题，7/8/9 切换有序、无序、任务列表，C 切换任务完成状态，X 切换删除线，句点键切换引用。部分按键可能被 IDE 或系统优先处理。
+- **大纲搜索**支持按标题筛选。用方向键浏览，回车跳转，Esc 清空筛选或关闭大纲。
 
 - **表格列宽**会优先保留短标签、姓名和日期的单行宽度，最多预留 10em。长列共享剩余空间，窗口过窄时可在表格内横向滚动。无自定义布局的 HTML 表格也使用这套规则。
 - **预览 / 编辑切换与大纲**：顶栏支持切换实时编辑与只读预览；有标题时可通过 **Outline** 侧边抽屉快速跳转（兼容中英文与重名标题 ID）。
@@ -93,7 +101,7 @@ Markdown（直接点击）与静态 HTML（编辑模式 **Cmd/Ctrl + 点击**，
 
 - 页内标题/元素锚点（`#section`、脚注）与跨文件锚点（`other.md#section`、`other.html#part`）。
 - 相对路径（含 `../`）、绝对路径、工作区根路径（`/docs/guide.md`）与 `file://` 链接。
-- 行列号定位（`#L10-L20`、`#L10C3`、`:10:5`），直接打开文本编辑器且不会被自动切回预览。
+- 行列号定位（`#L10-L20`、`#L10-20`、`#L10C3`、`:10:5`、`:2:3-7:9`），直接打开文本编辑器且不会被自动切回预览。
 - 外部 `http://`、`https://`、`mailto:` 链接交给系统默认程序打开。
 - 缺失链接仅给出非阻塞提示，不影响继续编辑。在 Markdown 编辑模式下按住 Alt 点击链接可编辑其所在源码块。
 
