@@ -1,3 +1,4 @@
+import { editingSession } from "../src/session.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { isWithin, resolveLink, resolveLocalImage, parseLineSpec, replace } from "../src/core.mjs";
@@ -149,4 +150,13 @@ test("支持纯静态 SVG 描边扩张与收缩效果", () => {
   const page = render('<svg><filter><feMorphology operator="dilate" radius="2" onload="bad()"/></filter></svg>');
   assert.match(page, /feMorphology operator="dilate" radius="2"/);
   assert.doesNotMatch(page, /onload|bad/);
+});
+
+test("保护只读编辑会话，拒绝已关闭文档的迟到确认", async () => {
+  const doc = {version: 1, isClosed: false, getText: () => "new", eol: "\n"};
+  const session = editingSession("old", 1, [[0,3]]);
+  const ok = await session.apply({id:0, version:1, value:"new"}, doc, () => {
+    doc.version++; doc.isClosed = true; return true;
+  });
+  assert.equal(ok, false);
 });

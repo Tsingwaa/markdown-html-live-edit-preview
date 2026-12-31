@@ -25,6 +25,7 @@ export function editingSession(source, version, ranges) {
         current.slice(0, edit.start) + edit.text + current.slice(edit.end);
       if (
         !(await write(edit)) ||
+        document.isClosed ||
         document.version !== expected + 1 ||
         document.getText() !== next
       )
