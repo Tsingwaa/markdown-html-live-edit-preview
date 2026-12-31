@@ -48,3 +48,9 @@ test("toggle strikethrough", () => {
   assert.equal(run("old", 0, 3, "x", o).value, "~~old~~");
   assert.equal(run("~~old~~", 2, 5, "x", o).value, "old");
 });
+
+test("insert link and focus next field", () => {
+  const r = run("a[b]", 0, 4, "k");
+  assert.deepEqual([r.value, r.start, r.end], ["[a\\[b\\]]()", 9, 9]);
+  assert.equal(run("", 0, 0, "k").start, 1);
+});

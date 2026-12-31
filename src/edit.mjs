@@ -27,6 +27,10 @@ function inlineFormat(input, mark) {
   write(input, start, end, mark + pad + selected + pad + mark, start + offset, end + offset);
 }
 
+function linkLabel(text) {
+  return text.replace(/[\\\[\]]/g, "\\$&");
+}
+
 export function editShortcut(input, event) {
   if (event.isComposing || event.keyCode === 229 || event.altKey) return false;
   const mod = event.metaKey || event.ctrlKey;
@@ -38,6 +42,13 @@ export function editShortcut(input, event) {
   }
   if (mod && event.shiftKey && key === "x") {
     inlineFormat(input, "~~");
+    return true;
+  }
+  if (mod && !event.shiftKey && key === "k") {
+    const { value, selectionStart: start, selectionEnd: end } = input;
+    const label = linkLabel(value.slice(start, end));
+    const caret = start + (label ? label.length + 3 : 1);
+    write(input, start, end, "[" + label + "]()", caret);
     return true;
   }
   return false; // unbound
