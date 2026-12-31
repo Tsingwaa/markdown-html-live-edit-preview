@@ -35,3 +35,12 @@ test('closing an outline containing focus returns focus to its trigger',()=>{
  d.querySelector('.toc-search').focus(); d.querySelector('.toc-close').click();
  assert.equal(d.activeElement,trigger); close();
 });
+
+test('outline search supports clearing and moving to the first match',()=>{
+ const {w,d,send,close}=setup(); send(); d.querySelector('.btn-outline').click();
+ const search=d.querySelector('.toc-search'); search.focus(); search.value='two'; search.dispatchEvent(new w.Event('input'));
+ search.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));
+ assert.equal(d.activeElement.textContent,'Two'); search.focus();
+ search.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+ assert.equal(search.value,''); assert.equal(d.querySelector('#toc').hidden,false); close();
+});

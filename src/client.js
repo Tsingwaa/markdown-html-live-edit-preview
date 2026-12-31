@@ -382,6 +382,20 @@ import { htmlPage, textHit } from "./page.mjs";
       count.textContent = query ? `${visible}/${headings.length}` : String(headings.length);
     }
     search.addEventListener("input", filter);
+    search.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && search.value) {
+        event.preventDefault();
+        event.stopPropagation();
+        search.value = "";
+        filter();
+      } else if (event.key === "ArrowDown") {
+        const first = list.querySelector("li:not([hidden]) .toc-link");
+        if (first) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    });
     toc.append(header, search, list, empty);
     filter();
     if (searchFocused) search.focus({ preventScroll: true });
