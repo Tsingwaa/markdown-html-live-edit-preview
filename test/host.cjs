@@ -331,6 +331,17 @@ exports.run = async () => {
   assert.equal(await api.panel(brokenUri).flush(), true);
   await v.commands.executeCommand("workbench.action.closeActiveEditor");
 
+  // Closing the destination first can re-activate the source webview
+  // and cause its test probe to click the same link a second time.
+  async function closeLinkTabs(source, destination) {
+    for (const file of [source, destination]) {
+      const tabs = v.window.tabGroups.activeTabGroup.tabs.filter(
+        (tab) => tab.input?.uri?.fsPath === file,
+      );
+      if (tabs.length) await v.window.tabGroups.close(tabs, true);
+    }
+  }
+
   const parentFile = path.join(linksDir, "parent.md");
   fs.writeFileSync(
     parentFile,
@@ -345,8 +356,10 @@ exports.run = async () => {
       t.viewType.endsWith("mdhtmleditor.preview") &&
       t.uri.fsPath === targetMd,
   );
-  await v.commands.executeCommand("workbench.action.closeActiveEditor");
-  await v.commands.executeCommand("workbench.action.closeActiveEditor");
+  await waitFor("linked document rendered", () =>
+    api.panel(v.Uri.file(targetMd))?.receipts.some((r) => r.heading === "Target Heading"),
+  );
+  await closeLinkTabs(parentFile, targetMd);
 
   const jumpFile = path.join(linksDir, "jump.md");
   fs.writeFileSync(
@@ -365,8 +378,17 @@ exports.run = async () => {
       v.window.activeTextEditor.selection.active.line === 1,
   );
   assert.equal(v.window.activeTextEditor?.selection.active.line, 1);
-  await v.commands.executeCommand("workbench.action.closeActiveEditor");
-  await v.commands.executeCommand("workbench.action.closeActiveEditor");
+  await closeLinkTabs(jumpFile, codeTxt);
+
+  const rangeFile = path.join(linksDir, "range.md");
+  fs.writeFileSync(rangeFile, `# Jump Suite\n\n[Lines](${v.Uri.file(codeTxt)}#L2-3)\n`);
+  await v.commands.executeCommand("vscode.open", v.Uri.file(rangeFile), { preview: false });
+  await waitFor("select both lines in #L2-3", () => {
+    const editor = v.window.activeTextEditor;
+    return editor?.document.uri.fsPath === codeTxt &&
+      editor.document.getText(editor.selection) === "line2\nline3";
+  });
+  await closeLinkTabs(rangeFile, codeTxt);
 
   const jumpMdFile = path.join(linksDir, "jump-md.md");
   fs.writeFileSync(
@@ -389,8 +411,7 @@ exports.run = async () => {
     v.window.tabGroups.activeTabGroup.activeTab?.input instanceof v.TabInputText,
   );
   assert.equal(v.window.activeTextEditor?.selection.active.line, 1);
-  await v.commands.executeCommand("workbench.action.closeActiveEditor");
-  await v.commands.executeCommand("workbench.action.closeActiveEditor");
+  await closeLinkTabs(jumpMdFile, jumpTargetMd);
 
   // Tall document Outline click-to-jump must actually scroll down and stay down.
   const outlineFile = path.join(linksDir, "outline.md");

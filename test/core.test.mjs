@@ -120,7 +120,7 @@ test("parseLineSpec parses #L/#C fragments and :line suffixes", () => {
   assert.deepEqual(parseLineSpec("/tmp/a.ts", "L10-L20"), {
     path: "/tmp/a.ts",
     fragment: "",
-    line: { startLine: 10, startCol: 1, endLine: 20, endCol: 1 },
+    line: { startLine: 10, startCol: 1, endLine: 20, endCol: undefined },
   });
   assert.deepEqual(parseLineSpec("/tmp/a.ts", "L12C4-L15C9"), {
     path: "/tmp/a.ts",
@@ -181,7 +181,7 @@ test("resolveLink handles local, parent, absolute, workspace-root, file://, anch
     startLine: 10,
     startCol: 1,
     endLine: 20,
-    endCol: 1,
+    endCol: undefined,
   });
 
   const colon = resolveLink("app.ts:42:5", ctx);

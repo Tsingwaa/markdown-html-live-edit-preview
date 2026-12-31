@@ -204,7 +204,7 @@ export function htmlPage(
       const escaped = d.defaultView?.CSS?.escape
         ? d.defaultView.CSS.escape(decoded)
         : decoded.replace(/["\\]/g, "\\$&");
-      const byName = d.querySelector(`[name="${escaped}"]`);
+      const byName = d.querySelector(`a[name="${escaped}"]`);
       if (byName) reveal(byName);
     } catch {}
   }

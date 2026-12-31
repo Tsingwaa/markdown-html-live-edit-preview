@@ -1,4 +1,4 @@
-import { isAbsolute, normalize, relative as pathRelative, resolve } from "node:path";
+import { isAbsolute, normalize, relative as pathRelative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const target = (uri) =>
@@ -27,8 +27,13 @@ export function replace(source, version, ranges, message, eol) {
     typeof value !== "string"
   )
     return;
+  if (!Array.isArray(ranges[id])) return;
   const [start, end] = ranges[id];
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)) return;
   if (start < 0 || end < start || end > source.length) return;
+  const splitsPair = (at) =>
+    /[\uD800-\uDBFF]/.test(source[at - 1]) && /[\uDC00-\uDFFF]/.test(source[at]);
+  if (splitsPair(start) || splitsPair(end)) return;
   return { start, end, text: value.replace(/\r\n?|\n/g, eol) };
 }
 
@@ -75,14 +80,15 @@ export function parseLineSpec(pathPart, fragment = "") {
   let remainingFragment = fragment;
   let line;
 
-  const fragMatch = /^L(\d+)(?:C(\d+))?(?:-L(\d+)(?:C(\d+))?)?$/i.exec(
+  const fragMatch = /^L(\d+)(?:C(\d+))?(?:-L?(\d+)(?:C(\d+))?)?$/i.exec(
     remainingFragment,
   );
-  if (fragMatch) {
+  const valid = (m) => m && m.slice(1).every((n) => n === undefined || toPosInt(n));
+  if (valid(fragMatch)) {
     const startLine = toPosInt(fragMatch[1]);
     const startCol = toPosInt(fragMatch[2]) ?? 1;
     const endLine = toPosInt(fragMatch[3]) ?? startLine;
-    const endCol = toPosInt(fragMatch[4]) ?? startCol;
+    const endCol = fragMatch[3] ? toPosInt(fragMatch[4]) : startCol;
     if (startLine) {
       line = { startLine, startCol, endLine, endCol };
       remainingFragment = "";
@@ -92,15 +98,15 @@ export function parseLineSpec(pathPart, fragment = "") {
   // Avoid splitting Windows drive prefix like C:\path or C:/path.
   const prefix = /^[a-zA-Z]:[\\/]/.test(cleanPath) ? cleanPath.slice(0, 2) : "";
   const body = prefix ? cleanPath.slice(2) : cleanPath;
-  const suffixMatch = /:(\d+)(?:(?::(\d+))|(?:-(\d+)))?$/.exec(body);
-  if (suffixMatch) {
+  const suffixMatch = /:(\d+)(?::(\d+))?(?:-(\d+)(?::(\d+))?)?$/.exec(body);
+  if (valid(suffixMatch)) {
     const startLine = toPosInt(suffixMatch[1]);
     if (startLine) {
       cleanPath = prefix + body.slice(0, suffixMatch.index);
       if (!line) {
         const startCol = toPosInt(suffixMatch[2]) ?? 1;
         const endLine = toPosInt(suffixMatch[3]) ?? startLine;
-        const endCol = startCol;
+        const endCol = suffixMatch[3] ? toPosInt(suffixMatch[4]) : startCol;
         line = { startLine, startCol, endLine, endCol };
       }
     }
@@ -112,12 +118,12 @@ export function parseLineSpec(pathPart, fragment = "") {
 export function isWithin(candidate, root) {
   if (!root) return false;
   const rel = pathRelative(resolve(root), resolve(candidate));
-  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+  return rel === "" || (rel !== ".." && !rel.startsWith(".." + sep) && !isAbsolute(rel));
 }
 
 const dataBitmapPattern =
   /^data:image\/(?:png|jpeg|gif|webp|avif);base64,[a-z0-9+/]+=*$/i;
-const imageExtPattern = /\.(?:png|jpe?g|gif|webp|svg|avif)$/i;
+const imageExtPattern = /\.(?:png|jpe?g|gif|webp|svg|avif|bmp|ico)$/i;
 const winDrivePattern = /^[a-zA-Z]:[\\/]/;
 
 function unwrapRawUrl(rawUrl) {
@@ -141,11 +147,17 @@ export function resolveLink(
   }
 
   if (/^(?:https?:\/\/|mailto:)/i.test(raw)) {
+    try {
+      const url = new URL(raw);
+      if (url.username || url.password) return;
+    } catch {
+      return;
+    }
     return { kind: "external", url: raw };
   }
 
   const isFileUrl = /^file:\/\//i.test(raw);
-  const lineSuffixScheme = /:\d+(?::\d+|-\d+)?(?:#|$)/;
+  const lineSuffixScheme = /^[^:/?#]+:\d+(?::\d+)?(?:-\d+(?::\d+)?)?(?:[?#]|$)/;
   if (
     !isFileUrl &&
     /^(?:javascript|vbscript|data|blob|command|vscode|vscode-insiders|about):/i.test(
@@ -191,6 +203,8 @@ export function resolveLink(
     isPosixAbs = fsPath.startsWith("/");
   }
 
+  // Reject network shares after decoding, including mixed separators.
+  if (/^[\\/]{2}/.test(fsPath)) return;
   const { path: cleanPath, fragment, line } = parseLineSpec(fsPath, rawFragment);
   if (!cleanPath) {
     return rawFragment ? { kind: "anchor", fragment } : undefined;

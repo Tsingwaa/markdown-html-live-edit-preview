@@ -1,11 +1,14 @@
 import { randomBytes } from "node:crypto";
 import hljs from "highlight.js/lib/common";
+import dockerfile from "highlight.js/lib/languages/dockerfile";
 import MarkdownIt from "markdown-it";
 import markdownItFootnote from "markdown-it-footnote";
 import { parseFragment, serialize } from "parse5";
 import { safeDecode, slugify } from "./core.mjs";
 import { svgAttribute, svgNS, svgTags } from "./html.mjs";
 import { renderMath } from "./math.cjs";
+
+hljs.registerLanguage("dockerfile", dockerfile);
 
 const md = new MarkdownIt({ html: true, linkify: true, typographer: false });
 md.use(markdownItFootnote);
@@ -20,14 +23,17 @@ const escape = md.utils.escapeHtml;
 md.renderer.rules.footnote_ref = (tokens, idx, options, env, slf) => {
   const id = slf.rules.footnote_anchor_name(tokens, idx, options, env, slf);
   const caption = slf.rules.footnote_caption(tokens, idx, options, env, slf);
+  const number = tokens[idx].meta.id + 1;
   let refid = id;
   if (tokens[idx].meta.subId > 0) refid += `:${tokens[idx].meta.subId}`;
-  return `<sup class="footnote-ref"><a href="#" data-anchor="fn${escape(id)}" id="fnref${escape(refid)}">${caption}</a></sup>`;
+  return `<sup class="footnote-ref"><a href="#" data-anchor="fn${escape(id)}" id="fnref${escape(refid)}" aria-label="Footnote ${number}">${caption}</a></sup>`;
 };
 md.renderer.rules.footnote_anchor = (tokens, idx, options, env, slf) => {
   let id = slf.rules.footnote_anchor_name(tokens, idx, options, env, slf);
-  if (tokens[idx].meta.subId > 0) id += `:${tokens[idx].meta.subId}`;
-  return ` <a href="#" data-anchor="fnref${escape(id)}" class="footnote-backref" aria-label="Back to reference">\u21a9\ufe0e</a>`;
+  const { id: index, subId } = tokens[idx].meta;
+  if (subId > 0) id += `:${subId}`;
+  const label = `Back to reference ${subId + 1} for footnote ${index + 1}`;
+  return ` <a href="#" data-anchor="fnref${escape(id)}" class="footnote-backref" aria-label="${label}">\u21a9\ufe0e</a>`;
 };
 
 const mdAllowedTags = new Set(
@@ -75,29 +81,19 @@ function escapeAttr(value) {
     .replaceAll(">", "&gt;");
 }
 
-function decodeHtmlAttr(value) {
-  return value
-    .replaceAll("&quot;", '"')
-    .replaceAll("&#39;", "'")
-    .replaceAll("&lt;", "<")
-    .replaceAll("&gt;", ">")
-    .replaceAll("&amp;", "&");
-}
-
 function parseRawAttrs(raw) {
-  const result = [];
-  const re =
-    /([^\s"'<>/=]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
-  let m;
-  while ((m = re.exec(raw))) {
-    const name = m[1].toLowerCase();
-    const val = m[2] ?? m[3] ?? m[4] ?? "";
-    result.push({ name, value: decodeHtmlAttr(val), hasValue: m[2] !== undefined || m[3] !== undefined || m[4] !== undefined });
-  }
-  return result;
+  if (!raw.trim()) return [];
+  const markup = `<div${raw}>`;
+  const node = parseFragment(markup, { sourceCodeLocationInfo: true }).childNodes[0];
+  const locations = node?.sourceCodeLocation?.attrs;
+  return (node?.attrs ?? []).map(({ name, value }) => {
+    const location = locations?.[name];
+    const original = location ? markup.slice(location.startOffset, location.endOffset) : "";
+    return { name, value, hasValue: original.includes("=") };
+  });
 }
 
-function buildSafeAttrs(tag, rawAttrs, image, link, extraAttrs = []) {
+function buildSafeAttrs(tag, rawAttrs, image, link) {
   const out = [];
   let hasTitle = false;
   let hrefVal;
@@ -152,7 +148,6 @@ function buildSafeAttrs(tag, rawAttrs, image, link, extraAttrs = []) {
       else out.push('data-link-blocked="1"');
     }
   }
-  for (const [k, v] of extraAttrs) out.push(`${k}="${escapeAttr(v)}"`);
   return out.length ? " " + out.join(" ") : "";
 }
 
@@ -177,10 +172,9 @@ function sanitizeSvgBlock(raw) {
 
 // Sanitize embedded HTML while preserving split container open/close tags
 // (such as <details><summary>...</summary> ...markdown... </details>).
-function sanitizeMdHtml(raw, image, link, extraOnFirstOpen = null) {
+function sanitizeMdHtml(raw, image, link, restoreAttrs, onFirstOpen) {
   let out = "";
   let i = 0;
-  let injectedFirst = false;
 
   while (i < raw.length) {
     const lt = raw.indexOf("<", i);
@@ -262,11 +256,15 @@ function sanitizeMdHtml(raw, image, link, extraOnFirstOpen = null) {
       i = afterTag;
       continue;
     }
-    const parsedAttrs = parseRawAttrs(rawAttrStr || "");
-    const extra =
-      !injectedFirst && extraOnFirstOpen ? extraOnFirstOpen : [];
-    if (extra.length) injectedFirst = true;
-    const safeAttrStr = buildSafeAttrs(tag, parsedAttrs, image, link, extra);
+    const parsedAttrs = parseRawAttrs(rawAttrStr || "").map((attr) => ({
+      ...attr,
+      value: restoreAttrs(attr.value),
+    }));
+    const safeAttrStr = buildSafeAttrs(tag, parsedAttrs, image, link);
+    if (onFirstOpen) {
+      onFirstOpen(out.length + tag.length + 1 + safeAttrStr.length);
+      onFirstOpen = undefined;
+    }
     out += mdVoidTags.has(tag)
       ? `<${tag}${safeAttrStr}>`
       : isSelfClose
@@ -315,11 +313,30 @@ function formula(body, display, id) {
       escape(body) +
       "</span>";
   }
-  return '<span class="formula" data-edit="' + id + '">' + content + "</span>";
+  const edit = id === undefined ? "" : ` data-edit="${id}"`;
+  return `<span class="formula"${edit}>${content}</span>`;
+}
+
+function inlineLabel(tokens) {
+  return tokens
+    .map((token) => {
+      if (token.type === "text" || token.type === "code_inline") return token.content;
+      if (token.type === "image") return inlineLabel(token.children ?? []);
+      if (token.type === "softbreak" || token.type === "hardbreak") return " ";
+      return "";
+    })
+    .join("");
+}
+
+function fenceLanguage(info) {
+  const trimmed = info.trim();
+  const attributes = /^\{\s*\.([a-z][\w+-]*)(?=[\s}])/i.exec(trimmed);
+  const chunk = /^\{([a-z][\w+-]*)(?=[,\s}])[^}]*\}/i.exec(trimmed);
+  return attributes?.[1] ?? chunk?.[1] ?? trimmed.split(/\s+/)[0] ?? "";
 }
 
 function highlightCode(rawCode, rawLang) {
-  const lang = rawLang.trim().split(/\s+/)[0] || "";
+  const lang = fenceLanguage(rawLang);
   if (lang && hljs.getLanguage(lang)) {
     try {
       return {
@@ -330,6 +347,13 @@ function highlightCode(rawCode, rawLang) {
     } catch {}
   }
   return { lang, html: escape(rawCode) };
+}
+
+function codeBlock(content, info, editId) {
+  const { lang, html: highlighted } = highlightCode(content, info);
+  const langClass = lang ? ` language-${escape(lang)}` : "";
+  const edit = editId === undefined ? "" : ` data-edit="${editId}"`;
+  return `<div class="code-wrap"${edit}><div class="code-bar"><span class="code-lang">${escape(lang)}</span><button type="button" class="copy-code" aria-label="Copy code">Copy</button></div><pre><code class="hljs${langClass}">${highlighted}</code></pre></div>\n`;
 }
 
 // Replace frontmatter & math before pipe-table splitting. Track original line
@@ -343,30 +367,34 @@ function mask(source, add) {
     i = 0;
   let frontmatter = null;
 
-  const fmMatch = /^---\r?\n([\s\S]*?\r?\n)---(?:\r?\n|$)/.exec(source);
+  const fmOpen = /^---(?:\r\n?|\n)/.exec(source);
+  const fmClose = /(?:^|[\r\n])---(?:\r\n?|\n|$)/g;
+  fmClose.lastIndex = fmOpen ? fmOpen[0].length - 1 : 0;
+  const fmMatch = fmOpen && fmClose.exec(source);
   if (fmMatch) {
-    const rawFm = fmMatch[0];
-    let trimmedEnd = rawFm.length;
-    while (trimmedEnd > 0 && /[\r\n]/.test(source[trimmedEnd - 1]))
-      trimmedEnd--;
-    const fmId = add(0, trimmedEnd);
-    const fmBody = fmMatch[1].replace(/\r?\n$/, "");
+    const closeStart = fmMatch.index + 1;
+    const rawFm = source.slice(0, fmClose.lastIndex);
+    const fmId = add(0, closeStart + 3);
+    const fmBody = source
+      .slice(fmOpen[0].length, closeStart)
+      .replace(/(?:\r\n?|\n)$/, "");
     const fmPlaceholder = prefix + "FMZ";
     frontmatter = {
       placeholder: fmPlaceholder,
       html: `<details class="frontmatter" data-edit="${fmId}"><summary>Frontmatter</summary><pre><code>${escape(fmBody)}</code></pre></details>\n`,
     };
     out += fmPlaceholder;
-    for (const m of rawFm.matchAll(/\n/g)) {
-      out += "\n";
-      starts.push(m.index + 1);
+    for (const m of rawFm.matchAll(/\r\n?|\n/g)) {
+      out += m[0];
+      starts.push(m.index + m[0].length);
     }
     i = rawFm.length;
   }
 
   const bodySource = source.slice(i);
   const bodyLines = [i];
-  for (const m of bodySource.matchAll(/\n/g)) bodyLines.push(i + m.index + 1);
+  for (const m of bodySource.matchAll(/\r\n?|\n/g))
+    bodyLines.push(i + m.index + m[0].length);
   const code = new Map();
   for (const t of md.parse(bodySource, {})) {
     if (["code_block", "fence"].includes(t.type))
@@ -377,7 +405,8 @@ function mask(source, add) {
   function copy(end) {
     for (; i < end; i++) {
       out += source[i];
-      if (source[i] === "\n") starts.push(i + 1);
+      if (source[i] === "\n" || (source[i] === "\r" && source[i + 1] !== "\n"))
+        starts.push(i + 1);
     }
   }
   while (i < source.length) {
@@ -387,9 +416,12 @@ function mask(source, add) {
     }
     if (source[i] === "`") {
       const ticks = /^`+/.exec(source.slice(i))[0];
-      let end = source.indexOf(ticks, i + ticks.length);
-      if (end >= 0 && !/\n\s*\n/.test(source.slice(i, end))) {
-        copy(end + ticks.length);
+      const runs = /`+/g;
+      runs.lastIndex = i + ticks.length;
+      let end = runs.exec(source);
+      while (end && end[0].length !== ticks.length) end = runs.exec(source);
+      if (end && !/(?:\r\n?|\n)[ \t]*(?:\r\n?|\n)/.test(source.slice(i, end.index).replaceAll("\r\n", "\n"))) {
+        copy(end.index + ticks.length);
         continue;
       }
       copy(i + ticks.length);
@@ -420,8 +452,12 @@ function mask(source, add) {
     while (j < source.length) {
       if (source.startsWith(close, j) || source[j] === "`") break;
       if (
-        source[j] === "\n" &&
-        (!display || code.has(j + 1) || /^\s*\n/.test(source.slice(j + 1)))
+        /[\r\n]/.test(source[j]) &&
+        (!display ||
+          code.has(j + (source.startsWith("\r\n", j) ? 2 : 1)) ||
+          /^[ \t]*[\r\n]/.test(
+            source.slice(j + (source.startsWith("\r\n", j) ? 2 : 1)),
+          ))
       )
         break;
       j += source[j] === "\\" ? 2 : 1;
@@ -461,18 +497,44 @@ export function markdown(source, add, image, link, meta = null) {
     return add(start, end);
   };
   const mathTokenRe = new RegExp(prefix + "(\\d+)Z", "g");
-  const expandMathInTextNodes = (html) =>
+  const literalMath = (text) =>
+    text.replace(mathTokenRe, (_, n) => rawValues[Number(n)] ?? "");
+  // HTML attributes are already decoded. Decode only the masked part once,
+  // keeping any quote in it inside the original attribute.
+  const attributeMath = (text) =>
+    text.replace(mathTokenRe, (_, n) => {
+      const raw = rawValues[Number(n)] ?? "";
+      if (!raw.includes("&")) return raw;
+      return parseRawAttrs(' title="' + raw.replaceAll('"', "&quot;") + '"')[0].value;
+    });
+  const expandMathInTextNodes = (html, codeTags = []) =>
     html
       .split(/(<[^>]*>)/g)
-      .map((part, idx) =>
-        idx % 2
-          ? part.replace(mathTokenRe, (_, n) =>
-              escapeAttr(rawValues[Number(n)] ?? ""),
-            )
-          : part.replace(mathTokenRe, (_, n) => values[Number(n)]()),
-      )
+      .map((part, idx) => {
+        if (idx % 2) {
+          const codeTag = /^<(\/?)(code|pre)(?:\s|>)/.exec(part);
+          if (codeTag) {
+            const [, closing, tag] = codeTag;
+            if (!closing) codeTags.push(tag);
+            else if (codeTags.at(-1) === tag) codeTags.pop();
+          }
+          return part.replace(mathTokenRe, (_, n) =>
+            escapeAttr(rawValues[Number(n)] ?? ""),
+          );
+        }
+        return codeTags.length
+          ? part.replace(mathTokenRe, (_, n) => escape(rawValues[Number(n)] ?? ""))
+          : part.replace(mathTokenRe, (_, n) => values[Number(n)]());
+      })
       .join("");
   const usedSlugs = new Set();
+  for (const token of tokens) {
+    if (token.type === "footnote_open") usedSlugs.add(`fn${token.meta.id + 1}`);
+    if (token.type === "footnote_anchor") {
+      const { id, subId } = token.meta;
+      usedSlugs.add(`fnref${id + 1}${subId > 0 ? `:${subId}` : ""}`);
+    }
+  }
   let listDepth = 0;
   let quoteDepth = 0;
   const itemStack = [];
@@ -511,16 +573,11 @@ export function markdown(source, add, image, link, meta = null) {
     // Heading IDs and outline extraction.
     if (t.type === "heading_open" && tokens[idx + 1]?.type === "inline") {
       const children = tokens[idx + 1].children ?? [];
-      const plain = children
-        .filter((c) => c.type === "text" || c.type === "code_inline")
-        .map((c) =>
-          c.content.replace(mathTokenRe, (_, n) =>
-            (rawValues[Number(n)] ?? "")
-              .replace(/^(?:\$\$?|\\\[|\\\()|(?:\$\$?|\\\]|\\\))$/g, "")
-              .trim(),
-          ),
-        )
-        .join("");
+      const plain = inlineLabel(children).replace(mathTokenRe, (_, n) =>
+        (rawValues[Number(n)] ?? "")
+          .replace(/^(?:\$\$?|\\\[|\\\()|(?:\$\$?|\\\]|\\\))$/g, "")
+          .trim(),
+      );
       const base = slugify(plain) || "section";
       let id = base;
       let suffix = 1;
@@ -543,15 +600,15 @@ export function markdown(source, add, image, link, meta = null) {
     let skipEmptyAlertPara = false;
     if (
       t.type === "blockquote_open" &&
-      quoteDepth === 0 &&
       tokens[idx + 1]?.type === "paragraph_open" &&
       tokens[idx + 2]?.type === "inline" &&
       tokens[idx + 2].children?.length
     ) {
       const firstInline = tokens[idx + 2];
       const firstChild = firstInline.children[0];
+      const marker = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\](?=[ \t\n]|$)/i;
       const alertMatch =
-        firstChild?.type === "text"
+        firstChild?.type === "text" && marker.test(firstInline.content)
           ? /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\](?:[ \t]*$|[ \t]+)/i.exec(
               firstChild.content,
             )
@@ -636,6 +693,7 @@ export function markdown(source, add, image, link, meta = null) {
       !quoteDepth &&
       ([
         "heading_open",
+        "hr",
         "list_item_open",
         "code_block",
         "fence",
@@ -645,7 +703,7 @@ export function markdown(source, add, image, link, meta = null) {
       const id = span(t);
       t.attrSet("data-edit", String(id));
       if (t.type === "fence") {
-        const info = t.info.trim().toLowerCase();
+        const info = fenceLanguage(t.info).toLowerCase();
         if (info === "math") {
           t.type = "html_block";
           t.content = formula(t.content, true, id);
@@ -653,11 +711,12 @@ export function markdown(source, add, image, link, meta = null) {
           t.type = "html_block";
           t.content = `<div class="mermaid-block" data-edit="${id}"><pre class="mermaid-source">${escape(t.content.trim())}</pre></div>\n`;
         } else {
-          const { lang, html: highlighted } = highlightCode(t.content, t.info);
-          const langClass = lang ? ` language-${escape(lang)}` : "";
           t.type = "html_block";
-          t.content = `<div class="code-wrap" data-edit="${id}"><div class="code-bar"><span class="code-lang">${escape(lang)}</span><button type="button" class="copy-code" aria-label="Copy code">Copy</button></div><pre><code class="hljs${langClass}">${highlighted}</code></pre></div>\n`;
+          t.content = codeBlock(t.content, t.info, id);
         }
+      } else if (t.type === "code_block") {
+        t.type = "html_block";
+        t.content = codeBlock(t.content, "", id);
       }
       processed.push(t);
       if (t.type === "list_item_open") {
@@ -667,20 +726,25 @@ export function markdown(source, add, image, link, meta = null) {
       continue;
     }
 
+    if (t.type === "code_block") {
+      t.type = "html_block";
+      t.content = codeBlock(t.content, "");
+      processed.push(t);
+      continue;
+    }
+
     // Nested fence rendering inside lists/blockquotes (no nested data-edit).
     if (t.type === "fence") {
-      const info = t.info.trim().toLowerCase();
+      const info = fenceLanguage(t.info).toLowerCase();
       if (info === "math") {
         t.type = "html_block";
-        t.content = formula(t.content, true, t.map ? span(t) : -1);
+        t.content = formula(t.content, true);
       } else if (info === "mermaid") {
         t.type = "html_block";
         t.content = `<div class="mermaid-block"><pre class="mermaid-source">${escape(t.content.trim())}</pre></div>\n`;
       } else {
-        const { lang, html: highlighted } = highlightCode(t.content, t.info);
-        const langClass = lang ? ` language-${escape(lang)}` : "";
         t.type = "html_block";
-        t.content = `<div class="code-wrap"><div class="code-bar"><span class="code-lang">${escape(lang)}</span><button type="button" class="copy-code" aria-label="Copy code">Copy</button></div><pre><code class="hljs${langClass}">${highlighted}</code></pre></div>\n`;
+        t.content = codeBlock(t.content, t.info);
       }
       processed.push(t);
       continue;
@@ -698,15 +762,19 @@ export function markdown(source, add, image, link, meta = null) {
       const raw = t.content;
       const isBareClose = /^\s*<\/[a-z][a-z0-9-]*\s*>\s*$/i.test(raw);
       const canEdit = !listDepth && !quoteDepth && t.map && !isBareClose;
-      const sanitized = sanitizeMdHtml(raw, image, link);
+      let firstOpen;
+      const sanitized = sanitizeMdHtml(raw, image, link, attributeMath, (offset) => {
+        firstOpen = offset;
+      });
       if (canEdit && sanitized.trim()) {
         const id = span(t);
         if (isBalancedHtml(sanitized)) {
           t.content = `<div class="md-html-block" data-edit="${id}">${expandMathInTextNodes(sanitized)}</div>\n`;
         } else {
-          t.content = expandMathInTextNodes(
-            sanitizeMdHtml(raw, image, link, [["data-edit", id]]),
-          );
+          const editable = firstOpen === undefined
+            ? sanitized
+            : sanitized.slice(0, firstOpen) + ` data-edit="${id}"` + sanitized.slice(firstOpen);
+          t.content = expandMathInTextNodes(editable);
         }
       } else {
         t.content = expandMathInTextNodes(sanitized);
@@ -727,9 +795,12 @@ export function markdown(source, add, image, link, meta = null) {
       ) {
         currentItem.checkedTask = true;
         const first = t.children[0];
+        const continuation = ["softbreak", "hardbreak"].includes(t.children[1]?.type);
         const taskMatch =
           first?.type === "text"
-            ? /^(\[([ xX])\])(\s+)/.exec(first.content)
+            ? (continuation ? /^(\[([ xX])\])(?:[ \t]+|$)/ : /^(\[([ xX])\])[ \t]+/).exec(
+                first.content,
+              )
             : null;
         if (taskMatch && currentItem.token.map) {
           const itemStart = starts[currentItem.token.map[0]];
@@ -746,10 +817,15 @@ export function markdown(source, add, image, link, meta = null) {
               const checked = taskMatch[2].toLowerCase() === "x";
               currentItem.token.attrJoin("class", "task-list-item");
               first.content = first.content.slice(taskMatch[0].length);
+              if (continuation && !first.content && t.children[1]?.type === "softbreak")
+                t.children.splice(1, 1);
+              const label = inlineLabel(t.children)
+                .replace(mathTokenRe, (_, n) => rawValues[Number(n)] ?? "")
+                .trim();
               taskCheckboxToken = {
                 ...first,
                 type: "html_inline",
-                content: `<input type="checkbox" class="task-checkbox" data-check="${checkId}"${checked ? " checked" : ""}> `,
+                content: `<input type="checkbox" class="task-checkbox" data-check="${checkId}" aria-label="${escapeAttr(label || "Task")}"${checked ? " checked" : ""}> `,
               };
             }
           }
@@ -757,18 +833,30 @@ export function markdown(source, add, image, link, meta = null) {
       }
 
       for (const c of t.children) {
+        if (c.type === "image" || c.type === "link_open") {
+          const title = c.attrGet("title");
+          if (title !== null) c.attrSet("title", literalMath(title));
+        }
         if (c.type === "image") {
-          const resolved = image ? image(c.attrGet("src")) : undefined;
+          function restoreAlt(tokens) {
+            for (const token of tokens) {
+              if (token.type === "text") token.content = literalMath(token.content);
+              if (token.children) restoreAlt(token.children);
+            }
+          }
+          restoreAlt(c.children ?? []);
+          const src = md.normalizeLink(literalMath(c.attrGet("src")));
+          const resolved = image && md.validateLink(src) ? image(src) : undefined;
           c.attrSet("src", resolved || "");
         }
         if (c.type === "link_open") {
-          const href = c.attrGet("href") || "";
+          const href = md.normalizeLink(literalMath(c.attrGet("href") || ""));
           c.attrSet("href", "#");
           if (href.startsWith("#")) {
             c.attrSet("data-anchor", safeDecode(href.slice(1)));
             if (!c.attrGet("title")) c.attrSet("title", href);
           } else {
-            const linkId = link ? link(href) : undefined;
+            const linkId = link && md.validateLink(href) ? link(href) : undefined;
             if (linkId !== undefined) {
               c.attrSet("data-link", String(linkId));
               if (!c.attrGet("title")) c.attrSet("title", href);
@@ -779,16 +867,23 @@ export function markdown(source, add, image, link, meta = null) {
         }
       }
 
+      const codeTags = [];
+      let automaticLink = false;
       t.children = t.children.flatMap((c) => {
+        if (c.type === "link_open") automaticLink = Boolean(c.markup);
+        if (c.type === "link_close") automaticLink = false;
         if (c.type === "html_inline") {
           return {
             ...c,
             content: expandMathInTextNodes(
-              sanitizeMdHtml(c.content, image, link),
+              sanitizeMdHtml(c.content, image, link, attributeMath),
+              codeTags,
             ),
           };
         }
         if (c.type !== "text") return c;
+        if (codeTags.length || automaticLink)
+          return { ...c, content: literalMath(c.content) };
         return c.content.split(mathTokenRe).map((part, k) =>
           k % 2
             ? { ...c, type: "html_inline", content: values[Number(part)]() }

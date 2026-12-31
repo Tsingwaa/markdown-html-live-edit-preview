@@ -37,6 +37,17 @@ function blurForProbe(input) {
   }
 }
 
+// Several document deliveries can finish in one animation frame. Navigation
+// fixtures simulate one click, even when two measurements overlap.
+let clickedLink = false;
+function clickLinkOnce(main) {
+  const link = main.querySelector("a[data-link]");
+  if (!link || clickedLink) return false;
+  clickedLink = true;
+  link.click();
+  return true;
+}
+
 window.measurePreview = async function (mode) {
   await settle();
   const main = document.querySelector("main");
@@ -78,9 +89,7 @@ window.measurePreview = async function (mode) {
     return { suite: "task", mode, checked: !!cb?.checked };
   }
   if (heading?.textContent === "Broken Suite") {
-    const link = main.querySelector("a[data-link]");
-    if (link) link.click();
-    return { suite: "broken", clicked: !!link };
+    return { suite: "broken", clicked: clickLinkOnce(main) };
   }
   if (heading?.textContent === "Parent Suite") {
     const img = main.querySelector("img");
@@ -91,19 +100,13 @@ window.measurePreview = async function (mode) {
       });
     }
     const imgWidth = img?.naturalWidth ?? 0;
-    const link = main.querySelector("a[data-link]");
-    if (link) link.click();
-    return { suite: "parent", imgWidth, clicked: !!link };
+    return { suite: "parent", imgWidth, clicked: clickLinkOnce(main) };
   }
   if (heading?.textContent === "Jump Suite") {
-    const link = main.querySelector("a[data-link]");
-    if (link) link.click();
-    return { suite: "jump", clicked: !!link };
+    return { suite: "jump", clicked: clickLinkOnce(main) };
   }
   if (heading?.textContent === "JumpMD Suite") {
-    const link = main.querySelector("a[data-link]");
-    if (link) link.click();
-    return { suite: "jump-md", clicked: !!link };
+    return { suite: "jump-md", clicked: clickLinkOnce(main) };
   }
   if (heading?.textContent === "Outline Suite") {
     const outlineBtn = document.querySelector("#tools .btn-outline");

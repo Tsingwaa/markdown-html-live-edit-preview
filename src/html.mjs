@@ -7,23 +7,23 @@ const blocked = new Set(
   ),
 );
 const attrs = new Set(
-  "alt title colspan rowspan width height open lang dir style class id type value for role hidden span scope media checked selected multiple size placeholder rows cols disabled start reversed align valign bgcolor border cellspacing cellpadding nowrap".split(
+  "alt title colspan rowspan width height open lang dir style class id type value for role hidden span headers abbr scope media checked selected multiple size placeholder min max low high optimum step rows cols disabled start reversed align valign bgcolor border cellspacing cellpadding nowrap".split(
     " ",
   ),
 );
 const structural = new Set(["html", "head", "body", "style", "title"]);
 export const svgNS = "http://www.w3.org/2000/svg";
 export const svgTags = new Set(
-  "svg g defs title desc rect circle ellipse line path polygon polyline text tspan marker linearGradient radialGradient stop clipPath filter feDropShadow fedropshadow feGaussianBlur feOffset feMerge feMergeNode feFlood feComposite mask pattern".split(
+  "svg g defs title desc rect circle ellipse line path polygon polyline text tspan marker linearGradient radialGradient stop clipPath filter feDropShadow fedropshadow feGaussianBlur feOffset feMorphology feBlend feColorMatrix feMerge feMergeNode feFlood feComposite mask pattern".split(
     " ",
   ),
 );
 const svgAttrs = new Set(
-  "id class role viewBox preserveAspectRatio x y dx dy x1 y1 x2 y2 width height rx ry r cx cy fx fy d points transform opacity fill-opacity fill-rule stroke-opacity stroke-width stroke-linecap stroke-linejoin stroke-dasharray stroke-dashoffset stroke-miterlimit vector-effect paint-order shape-rendering text-rendering font-size font-family font-weight font-style font-variant letter-spacing word-spacing white-space text-anchor text-decoration dominant-baseline alignment-baseline baseline-shift visibility display color markerWidth markerHeight markerUnits refX refY orient offset gradientUnits gradientTransform spreadMethod stop-opacity clipPathUnits stdDeviation flood-color flood-opacity in in2 result operator mode values type patternUnits patternTransform maskUnits filterUnits".split(
+  "id class role viewBox preserveAspectRatio x y dx dy x1 y1 x2 y2 width height rx ry r cx cy fx fy d points transform opacity fill-opacity fill-rule stroke-opacity stroke-width stroke-linecap stroke-linejoin stroke-dasharray stroke-dashoffset pathLength pathlength clip-rule stroke-miterlimit vector-effect paint-order shape-rendering text-rendering font-size font-family font-weight font-style font-variant letter-spacing word-spacing white-space text-anchor text-decoration dominant-baseline alignment-baseline baseline-shift textLength lengthAdjust rotate visibility display color markerWidth markerHeight markerUnits refX refY orient offset gradientUnits gradientTransform spreadMethod stop-opacity clipPathUnits radius stdDeviation color-interpolation-filters k1 k2 k3 k4 flood-color flood-opacity in in2 result operator mode values type patternUnits patternTransform patternContentUnits maskUnits maskContentUnits filterUnits primitiveUnits".split(
     " ",
   ),
 );
-const localRef = /^url\(#[\w.:-]+\)$/;
+const localRef = /^url\(\s*(["']?)#[\w.:-]+\1\s*\)$/i;
 
 // Only static SVG. Never pass foreignObject, scripts, links, animation,
 // arbitrary CSS or external paint servers through to the child frame.
@@ -121,7 +121,9 @@ export function html(
       if (
         tag === "link" &&
         stylesheet &&
-        get("rel")?.trim().toLowerCase() === "stylesheet" &&
+        get("disabled") === undefined &&
+        get("rel")?.toLowerCase().split(/\s+/).includes("stylesheet") &&
+        !get("rel").toLowerCase().split(/\s+/).includes("alternate") &&
         get("href")
       ) {
         const css = stylesheet(get("href"));
@@ -157,6 +159,11 @@ export function html(
           name.startsWith("aria-") ||
           (name.startsWith("data-") && !name.startsWith("data-mdhtml-")),
       );
+      if (["time", "ins", "del"].includes(tag) && get("datetime"))
+        keep.push(attr("datetime", get("datetime")));
+      if (tag === "details" && get("name")) keep.push(attr("name", get("name")));
+      if ((tag === "option" || tag === "optgroup") && get("label") !== undefined)
+        keep.push(attr("label", get("label")));
       if (tag === "input" && get("type")?.toLowerCase() === "file")
         keep.push(attr("disabled", ""));
       if (tag === "img" && get("src")) {
@@ -178,6 +185,8 @@ export function html(
       }
       if (!run && ["textarea", "input"].includes(tag))
         keep.push(attr("readonly", ""));
+      if (tag === "a" && get("name") && !run)
+        keep.push(attr("name", get("name")));
       if (tag === "a" && get("href")) {
         const href = get("href");
         if (!run) {

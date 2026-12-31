@@ -396,12 +396,13 @@ function resolve(d, p, root, resumeEdit, zh) {
       }
       if (entry.line) {
         const { startLine, startCol, endLine, endCol } = entry.line;
-        const selection = new v.Range(
-          Math.max(0, startLine - 1),
-          Math.max(0, startCol - 1),
-          Math.max(0, endLine - 1),
-          Math.max(0, endCol - 1),
-        );
+        // VS Code excludes the end position. Include the final line of #L2-4.
+        const doc = await v.workspace.openTextDocument(targetUri);
+        const last = Math.min(endLine, doc.lineCount) - 1;
+        const selection = doc.validateRange(new v.Range(
+          startLine - 1, startCol - 1, last,
+          endCol === undefined ? doc.lineAt(last).text.length : endCol - 1,
+        ));
         skipRedirect.set(targetUri.toString(), Date.now() + 1500);
         await v.window.showTextDocument(targetUri, {
           selection,

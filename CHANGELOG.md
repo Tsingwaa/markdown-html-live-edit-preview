@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0
+
+- Continue lists, tasks and quotes on Enter. Add selection-aware formatting, link pasting and block shortcuts.
+- Search the outline in Markdown and HTML, navigate by keyboard and preserve focus through refreshes.
+- Improve rendering of fenced languages, formulas, alerts, footnotes and image labels. Fix overlapping edit ranges in nested math fences.
+- Select complete line ranges in source links. Improve named anchors, HTML controls and static SVG rendering.
+- Reject invalid edit offsets and network share links. Respect input method composition in outline controls.
+
 ## 1.4.4
 
 - Update parse5 and build dependencies to address dependency audit findings.

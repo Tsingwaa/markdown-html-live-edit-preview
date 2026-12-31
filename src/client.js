@@ -1,3 +1,4 @@
+import { editShortcut, pasteLink } from "./edit.mjs";
 import { prepareTables } from "./tables.mjs";
 import { htmlPage, textHit } from "./page.mjs";
 (() => {
@@ -157,9 +158,12 @@ import { htmlPage, textHit } from "./page.mjs";
     if (!toc) return;
     const hasItems = !!toc.querySelector(".toc-list");
     const next = !!(open && hasItems);
+    const focusWasInside = !next && toc.contains(document.activeElement);
     toc.hidden = !next;
+    if (focusWasInside) outlineBtn?.focus({ preventScroll: true });
     document.body.classList.toggle("toc-open", next && !doc?.isHtml);
     outlineBtn?.classList.toggle("is-active", next);
+    outlineBtn?.setAttribute("aria-expanded", String(next));
     state.tocOpen = next;
     persist();
     if (next && !doc?.isHtml) updateScrollSpy();
@@ -171,9 +175,11 @@ import { htmlPage, textHit } from "./page.mjs";
     for (const a of toc.querySelectorAll(".toc-link")) {
       const hit = a.dataset.tocId === id;
       a.classList.toggle("toc-active", hit);
+      if (hit) a.setAttribute("aria-current", "location");
+      else a.removeAttribute("aria-current");
       if (hit) matched = a;
     }
-    if (matched && !toc.hidden && toc.clientHeight > 0) {
+    if (matched && !matched.parentElement.hidden && !toc.hidden && !toc.contains(document.activeElement) && toc.clientHeight > 0) {
       const top = matched.offsetTop;
       const bottom = top + matched.offsetHeight;
       if (top < toc.scrollTop + 40) toc.scrollTop = Math.max(0, top - 48);
@@ -248,6 +254,8 @@ import { htmlPage, textHit } from "./page.mjs";
     b.type = "button";
     b.textContent = label;
     if (className) b.className = className;
+    if (className.includes("btn-size"))
+      b.setAttribute("aria-label", label === "A-" ? "Decrease preview text size" : "Increase preview text size");
     b.onclick = action;
     parent.append(b);
     return b;
@@ -305,7 +313,17 @@ import { htmlPage, textHit } from "./page.mjs";
 
   function renderToc(headings, onJump) {
     if (!toc) return;
+    toc.setAttribute("role", "navigation");
+    toc.setAttribute("aria-label", "Document outline");
     const prevScroll = toc.scrollTop;
+    const searchValue = toc.querySelector(".toc-search")?.value ?? "";
+    const searchFocused = document.activeElement === toc.querySelector(".toc-search");
+    const closeFocused = document.activeElement === toc.querySelector(".toc-close");
+    const searchSelection = searchFocused
+      ? [document.activeElement.selectionStart, document.activeElement.selectionEnd, document.activeElement.selectionDirection]
+      : null;
+    const focusedId = document.activeElement?.classList.contains("toc-link")
+      ? document.activeElement.dataset.tocId : null;
     toc.replaceChildren();
     if (!headings?.length) {
       toc.hidden = true;
@@ -319,6 +337,7 @@ import { htmlPage, textHit } from "./page.mjs";
     title.textContent = "Outline ";
     const count = document.createElement("span");
     count.className = "toc-count";
+    count.setAttribute("aria-live", "polite");
     count.textContent = String(headings.length);
     title.append(count);
     const closeBtn = document.createElement("button");
@@ -331,6 +350,7 @@ import { htmlPage, textHit } from "./page.mjs";
 
     const list = document.createElement("ul");
     list.className = "toc-list";
+    list.id = "toc-results";
     const minLevel = Math.min(...headings.map((h) => h.level || 1));
     for (const h of headings) {
       const li = document.createElement("li");
@@ -352,7 +372,87 @@ import { htmlPage, textHit } from "./page.mjs";
       li.append(btn);
       list.append(li);
     }
-    toc.append(header, list);
+    const search = document.createElement("input");
+    search.type = "search";
+    search.className = "toc-search";
+    search.setAttribute("aria-label", "Filter outline headings");
+    search.setAttribute("aria-controls", "toc-results");
+    search.placeholder = "Filter headings";
+    search.value = searchValue;
+    const empty = document.createElement("p");
+    empty.className = "toc-empty";
+    empty.textContent = "No matching headings";
+    empty.setAttribute("role", "status");
+    function filter() {
+      const normalize = (text) => text.normalize("NFKC").toLocaleLowerCase();
+      const query = normalize(search.value.trim());
+      let visible = 0;
+      for (const li of list.children) {
+        const match = normalize(li.textContent).includes(query);
+        li.hidden = !match;
+        if (match) visible++;
+      }
+      empty.hidden = visible > 0;
+      count.textContent = query ? `${visible}/${headings.length}` : String(headings.length);
+    }
+    search.addEventListener("input", filter);
+    search.addEventListener("keydown", (event) => {
+      if (event.isComposing || event.keyCode === 229 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      if (event.key === "Escape" && search.value) {
+        event.preventDefault();
+        event.stopPropagation();
+        search.value = "";
+        filter();
+      } else if (event.key === "Enter") {
+        const first = list.querySelector("li:not([hidden]) .toc-link");
+        if (first) {
+          event.preventDefault();
+          first.click();
+        }
+      } else if (event.key === "ArrowDown") {
+        const first = list.querySelector("li:not([hidden]) .toc-link");
+        if (first) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    });
+    list.addEventListener("keydown", (event) => {
+      if (event.isComposing || event.keyCode === 229 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+      const visible = [...list.querySelectorAll("li:not([hidden]) .toc-link")];
+      const index = visible.indexOf(document.activeElement);
+      if (index < 0) return;
+      if (event.key === "ArrowUp" && index === 0) {
+        event.preventDefault();
+        search.focus();
+        return;
+      }
+      const next = event.key === "Home" ? 0 : event.key === "End" ? visible.length - 1 :
+        Math.max(0, Math.min(visible.length - 1, index + (event.key === "ArrowDown" ? 1 : -1)));
+      event.preventDefault();
+      visible[next]?.focus();
+    });
+    toc.onkeydown = (event) => {
+      if (event.isComposing || event.keyCode === 229 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        setTocOpen(false);
+      }
+    };
+    toc.append(header, search, list, empty);
+    filter();
+    if (searchFocused) {
+      search.focus({ preventScroll: true });
+      search.setSelectionRange(...searchSelection);
+    } else if (closeFocused) {
+      closeBtn.focus({ preventScroll: true });
+    } else if (focusedId != null) {
+      const target = [...list.querySelectorAll("li:not([hidden]) .toc-link")]
+        .find((link) => link.dataset.tocId === focusedId);
+      (target ?? search).focus({ preventScroll: true });
+    }
     toc.scrollTop = prevScroll;
   }
 
@@ -435,49 +535,6 @@ import { htmlPage, textHit } from "./page.mjs";
       if (el) startHtml(el, id);
     }
   }
-  function wrapSelection(input, before, after) {
-    const s = input.selectionStart;
-    const e = input.selectionEnd;
-    const selected = input.value.slice(s, e);
-    const replacement = before + selected + after;
-    input.setRangeText(replacement, s, e, "select");
-    if (s === e) {
-      input.setSelectionRange(s + before.length, s + before.length);
-    } else {
-      input.setSelectionRange(s + before.length, e + before.length);
-    }
-    input.dispatchEvent(new InputEvent("input", { bubbles: true }));
-  }
-  function indentSelection(input, outdent) {
-    const value = input.value;
-    const start = input.selectionStart;
-    const end = input.selectionEnd;
-    const lineStart = value.lastIndexOf("\n", Math.max(0, start - 1)) + 1;
-    const lineEndIdx = value.indexOf("\n", end);
-    const lineEnd = lineEndIdx === -1 ? value.length : lineEndIdx;
-    const block = value.slice(lineStart, lineEnd);
-    const lines = block.split("\n");
-    let firstDelta = 0;
-    let totalDelta = 0;
-    const updated = lines.map((line, idx) => {
-      if (outdent) {
-        const m = /^(  |\t| )/.exec(line);
-        if (!m) return line;
-        const removed = m[1].length;
-        if (idx === 0) firstDelta = -removed;
-        totalDelta -= removed;
-        return line.slice(removed);
-      }
-      if (idx === 0) firstDelta = 2;
-      totalDelta += 2;
-      return "  " + line;
-    });
-    input.setRangeText(updated.join("\n"), lineStart, lineEnd, "preserve");
-    const nextStart = Math.max(lineStart, start + firstDelta);
-    const nextEnd = Math.max(nextStart, end + totalDelta);
-    input.setSelectionRange(nextStart, nextEnd);
-    input.dispatchEvent(new InputEvent("input", { bubbles: true }));
-  }
   function start(target) {
     const id = Number(target.dataset.edit);
     if (!doc.ranges[id]) return;
@@ -525,31 +582,17 @@ import { htmlPage, textHit } from "./page.mjs";
       update();
       post("input", { id, value: input.value, seq: ++seq });
     };
+    if (!inline) input.addEventListener("paste", (e) => {
+      if (pasteLink(input, e)) e.preventDefault();
+    });
     input.addEventListener("keydown", (e) => {
-      if (e.isComposing) return;
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
         commit(false);
         return;
       }
-      if (e.key === "Tab" && !inline) {
-        e.preventDefault();
-        indentSelection(input, e.shiftKey);
-        return;
-      }
-      if ((e.metaKey || e.ctrlKey) && !inline && !e.altKey) {
-        const k = e.key.toLowerCase();
-        if (k === "b") {
-          e.preventDefault();
-          wrapSelection(input, "**", "**");
-        } else if (k === "i") {
-          e.preventDefault();
-          wrapSelection(input, "*", "*");
-        } else if (k === "e") {
-          e.preventDefault();
-          wrapSelection(input, "`", "`");
-        }
-      }
+      if (!inline && editShortcut(input, e)) e.preventDefault();
     });
     update();
     input.focus({ preventScroll: true });
@@ -568,6 +611,8 @@ import { htmlPage, textHit } from "./page.mjs";
     checkTicket = crypto.randomUUID();
     post("toggleCheck", { id, checked: cb.checked, checkTicket });
   });
+  const copyTimers = new WeakMap();
+  const copySequence = new WeakMap();
   document.addEventListener("click", (e) => {
     if (!doc || current?.conflict) return;
     if (tools?.contains(e.target) || toc?.contains(e.target)) return;
@@ -584,12 +629,32 @@ import { htmlPage, textHit } from "./page.mjs";
       e.stopPropagation();
       const code =
         copyBtn.closest(".code-wrap")?.querySelector("code")?.textContent ?? "";
-      navigator.clipboard?.writeText(code).catch(() => {});
-      const prev = copyBtn.textContent;
-      copyBtn.textContent = "Copied";
-      setTimeout(() => {
-        if (copyBtn.isConnected) copyBtn.textContent = prev;
-      }, 1200);
+      const original = copyBtn.dataset.copyLabel ?? copyBtn.textContent;
+      copyBtn.dataset.copyLabel = original;
+      const originalAriaLabel = copyBtn.dataset.copyAriaLabel ?? copyBtn.getAttribute("aria-label") ?? "Copy code";
+      copyBtn.dataset.copyAriaLabel = originalAriaLabel;
+      const sequence = (copySequence.get(copyBtn) ?? 0) + 1;
+      copySequence.set(copyBtn, sequence);
+      clearTimeout(copyTimers.get(copyBtn));
+      copyBtn.setAttribute("aria-live", "polite");
+      copyBtn.setAttribute("aria-busy", "true");
+      copyBtn.textContent = "Copying…";
+      copyBtn.setAttribute("aria-label", "Copying code");
+      Promise.resolve().then(() => {
+        if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+        return navigator.clipboard.writeText(code);
+      }).then(() => "Copied", () => "Copy failed").then((label) => {
+        if (!copyBtn.isConnected || copySequence.get(copyBtn) !== sequence) return;
+        copyBtn.removeAttribute("aria-busy");
+        copyBtn.textContent = label;
+        copyBtn.setAttribute("aria-label", label === "Copied" ? "Code copied" : "Code copy failed");
+        copyTimers.set(copyBtn, setTimeout(() => {
+          if (copyBtn.isConnected) {
+            copyBtn.textContent = original;
+            copyBtn.setAttribute("aria-label", originalAriaLabel);
+          }
+        }, 1200));
+      });
       return;
     }
 
@@ -637,7 +702,7 @@ import { htmlPage, textHit } from "./page.mjs";
     }
   });
   document.addEventListener("keydown", (e) => {
-    if (e.isComposing) return;
+    if (e.isComposing || e.keyCode === 229) return;
     const save = (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s";
     if (save) {
       e.preventDefault();
@@ -645,7 +710,7 @@ import { htmlPage, textHit } from "./page.mjs";
       else post("save");
       return;
     }
-    if (e.key === "Escape") {
+    if (e.key === "Escape" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
       if (current) {
         e.preventDefault();
         commit(false);
@@ -763,6 +828,8 @@ import { htmlPage, textHit } from "./page.mjs";
         );
         htmlOutlineBtn.hidden = true;
         outlineBtn = htmlOutlineBtn;
+        outlineBtn.setAttribute("aria-controls", "toc");
+        outlineBtn.setAttribute("aria-expanded", "false");
         button(
           "A-",
           () => {
@@ -795,6 +862,7 @@ import { htmlPage, textHit } from "./page.mjs";
             if (state.tocOpen) {
               toc.hidden = false;
               htmlOutlineBtn.classList.add("is-active");
+              htmlOutlineBtn.setAttribute("aria-expanded", "true");
             }
           } else if (toc) {
             toc.hidden = true;
@@ -826,6 +894,8 @@ import { htmlPage, textHit } from "./page.mjs";
         tools,
         "btn-ghost btn-outline",
       );
+      outlineBtn.setAttribute("aria-controls", "toc");
+      outlineBtn.setAttribute("aria-expanded", String(!!state.tocOpen));
       if (state.tocOpen) {
         toc.hidden = false;
         outlineBtn.classList.add("is-active");
@@ -835,9 +905,11 @@ import { htmlPage, textHit } from "./page.mjs";
         document.body.classList.remove("toc-open");
       }
     } else if (toc) {
+      const focusWasInside = toc.contains(document.activeElement);
       toc.hidden = true;
       toc.replaceChildren();
       document.body.classList.remove("toc-open");
+      if (focusWasInside) tools.querySelector(".btn-mode")?.focus({ preventScroll: true });
     }
     const right = document.createElement("div");
     right.className = "tools-right";
