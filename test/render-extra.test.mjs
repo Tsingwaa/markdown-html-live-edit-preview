@@ -74,3 +74,13 @@ test("escaped and entity-encoded GitHub alert markers stay literal", () => {
   assert.match(output, /markdown-alert-warning/);
   assert.deepEqual(parts, ["> \\[!NOTE] escaped", "> &#91;!TIP] entity", "> [!WARNING] actual"]);
 });
+
+test("nested blockquotes render alert titles without adding nested edit ranges", () => {
+  const source = "> Context\n>\n> > [!TIP]\n> > Nested advice";
+  const { parts, output } = preview(source);
+  assert.deepEqual(parts, [source]);
+  assert.equal(output.match(/data-edit=/g)?.length, 1);
+  assert.match(output, /<blockquote class="markdown-alert markdown-alert-tip">/);
+  assert.match(output, /<p class="markdown-alert-title">Tip<\/p>/);
+  assert.match(output, /<p>Nested advice<\/p>/);
+});

@@ -556,7 +556,6 @@ export function markdown(source, add, image, link, meta = null) {
     let skipEmptyAlertPara = false;
     if (
       t.type === "blockquote_open" &&
-      quoteDepth === 0 &&
       tokens[idx + 1]?.type === "paragraph_open" &&
       tokens[idx + 2]?.type === "inline" &&
       tokens[idx + 2].children?.length
