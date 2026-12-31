@@ -33,3 +33,13 @@ test("image alternative text contributes to heading labels and anchors", () => {
   assert.match(output, /alt="Architecture diagram"/);
   assert.deepEqual(parts, [source]);
 });
+
+test("multiline Setext headings preserve word boundaries in the outline", () => {
+  const source = "First line  \nsecond line\nthird line\n---";
+  const { headings, output, parts } = preview(source);
+  assert.deepEqual(headings, [
+    { level: 2, text: "First line second line third line", id: "first-line-second-line-third-line" },
+  ]);
+  assert.match(output, /First line<br>\nsecond line\nthird line/);
+  assert.deepEqual(parts, [source]);
+});

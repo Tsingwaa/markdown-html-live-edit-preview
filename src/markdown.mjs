@@ -323,6 +323,7 @@ function inlineLabel(tokens) {
     .map((token) => {
       if (token.type === "text" || token.type === "code_inline") return token.content;
       if (token.type === "image") return inlineLabel(token.children ?? []);
+      if (token.type === "softbreak" || token.type === "hardbreak") return " ";
       return "";
     })
     .join("");
