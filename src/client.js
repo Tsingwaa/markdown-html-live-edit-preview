@@ -313,6 +313,8 @@ import { htmlPage, textHit } from "./page.mjs";
 
   function renderToc(headings, onJump) {
     if (!toc) return;
+    toc.setAttribute("role", "navigation");
+    toc.setAttribute("aria-label", "Document outline");
     const prevScroll = toc.scrollTop;
     const searchValue = toc.querySelector(".toc-search")?.value ?? "";
     const searchFocused = document.activeElement === toc.querySelector(".toc-search");

@@ -135,3 +135,8 @@ test('up from the first outline result returns to search',()=>{
  const first=d.querySelector('.toc-link'); first.focus(); first.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowUp',bubbles:true}));
  assert.equal(d.activeElement,d.querySelector('.toc-search')); close();
 });
+
+test('outline is exposed as a named navigation region',()=>{
+ const {d,send,close}=setup(); send(); const toc=d.querySelector('#toc');
+ assert.equal(toc.getAttribute('role'),'navigation'); assert.equal(toc.getAttribute('aria-label'),'Document outline'); close();
+});
