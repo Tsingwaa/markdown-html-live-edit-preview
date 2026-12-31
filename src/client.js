@@ -158,7 +158,9 @@ import { htmlPage, textHit } from "./page.mjs";
     if (!toc) return;
     const hasItems = !!toc.querySelector(".toc-list");
     const next = !!(open && hasItems);
+    const focusWasInside = !next && toc.contains(document.activeElement);
     toc.hidden = !next;
+    if (focusWasInside) outlineBtn?.focus({ preventScroll: true });
     document.body.classList.toggle("toc-open", next && !doc?.isHtml);
     outlineBtn?.classList.toggle("is-active", next);
     outlineBtn?.setAttribute("aria-expanded", String(next));
@@ -177,7 +179,7 @@ import { htmlPage, textHit } from "./page.mjs";
       else a.removeAttribute("aria-current");
       if (hit) matched = a;
     }
-    if (matched && !toc.hidden && toc.clientHeight > 0) {
+    if (matched && !matched.parentElement.hidden && !toc.hidden && toc.clientHeight > 0) {
       const top = matched.offsetTop;
       const bottom = top + matched.offsetHeight;
       if (top < toc.scrollTop + 40) toc.scrollTop = Math.max(0, top - 48);

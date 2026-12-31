@@ -29,3 +29,9 @@ test('outline filter matches case-insensitively and survives document refresh',(
   d.querySelector('.toc-search').value='missing'; d.querySelector('.toc-search').dispatchEvent(new w.Event('input'));
   assert.equal(d.querySelector('.toc-empty').hidden,false); close();
 });
+
+test('closing an outline containing focus returns focus to its trigger',()=>{
+ const {d,send,close}=setup(); send(); const trigger=d.querySelector('.btn-outline'); trigger.click();
+ d.querySelector('.toc-search').focus(); d.querySelector('.toc-close').click();
+ assert.equal(d.activeElement,trigger); close();
+});
