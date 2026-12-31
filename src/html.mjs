@@ -14,12 +14,12 @@ const attrs = new Set(
 const structural = new Set(["html", "head", "body", "style", "title"]);
 export const svgNS = "http://www.w3.org/2000/svg";
 export const svgTags = new Set(
-  "svg g defs title desc rect circle ellipse line path polygon polyline text tspan marker linearGradient radialGradient stop clipPath filter feDropShadow fedropshadow feGaussianBlur feOffset feColorMatrix feMerge feMergeNode feFlood feComposite mask pattern".split(
+  "svg g defs title desc rect circle ellipse line path polygon polyline text tspan marker linearGradient radialGradient stop clipPath filter feDropShadow fedropshadow feGaussianBlur feOffset feBlend feColorMatrix feMerge feMergeNode feFlood feComposite mask pattern".split(
     " ",
   ),
 );
 const svgAttrs = new Set(
-  "id class role viewBox preserveAspectRatio x y dx dy x1 y1 x2 y2 width height rx ry r cx cy fx fy d points transform opacity fill-opacity fill-rule stroke-opacity stroke-width stroke-linecap stroke-linejoin stroke-dasharray stroke-dashoffset pathLength pathlength clip-rule stroke-miterlimit vector-effect paint-order shape-rendering text-rendering font-size font-family font-weight font-style font-variant letter-spacing word-spacing white-space text-anchor text-decoration dominant-baseline alignment-baseline baseline-shift textLength lengthAdjust rotate visibility display color markerWidth markerHeight markerUnits refX refY orient offset gradientUnits gradientTransform spreadMethod stop-opacity clipPathUnits stdDeviation k1 k2 k3 k4 flood-color flood-opacity in in2 result operator mode values type patternUnits patternTransform maskUnits filterUnits".split(
+  "id class role viewBox preserveAspectRatio x y dx dy x1 y1 x2 y2 width height rx ry r cx cy fx fy d points transform opacity fill-opacity fill-rule stroke-opacity stroke-width stroke-linecap stroke-linejoin stroke-dasharray stroke-dashoffset pathLength pathlength clip-rule stroke-miterlimit vector-effect paint-order shape-rendering text-rendering font-size font-family font-weight font-style font-variant letter-spacing word-spacing white-space text-anchor text-decoration dominant-baseline alignment-baseline baseline-shift textLength lengthAdjust rotate visibility display color markerWidth markerHeight markerUnits refX refY orient offset gradientUnits gradientTransform spreadMethod stop-opacity clipPathUnits stdDeviation color-interpolation-filters k1 k2 k3 k4 flood-color flood-opacity in in2 result operator mode values type patternUnits patternTransform maskUnits filterUnits".split(
     " ",
   ),
 );

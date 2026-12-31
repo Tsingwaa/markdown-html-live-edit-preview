@@ -127,3 +127,9 @@ test("SVG 支持静态颜色矩阵和透明度合成", () => {
   assert.match(page, /feComposite operator="in"/);
   assert.doesNotMatch(page, /href|bad/);
 });
+
+test("SVG 模糊阴影支持局部泛光和混合图层", () => {
+  const page = render('<svg><filter id="fx"><feFlood flood-opacity=".5" flood-color="red"/><feBlend mode="multiply" in="a" in2="b"/></filter></svg>');
+  assert.match(page, /feFlood flood-opacity=".5"/);
+  assert.match(page, /feBlend mode="multiply"/);
+});
