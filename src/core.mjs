@@ -31,6 +31,9 @@ export function replace(source, version, ranges, message, eol) {
   const [start, end] = ranges[id];
   if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)) return;
   if (start < 0 || end < start || end > source.length) return;
+  const splitsPair = (at) =>
+    /[\uD800-\uDBFF]/.test(source[at - 1]) && /[\uDC00-\uDFFF]/.test(source[at]);
+  if (splitsPair(start) || splitsPair(end)) return;
   return { start, end, text: value.replace(/\r\n?|\n/g, eol) };
 }
 

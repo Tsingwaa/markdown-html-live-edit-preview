@@ -62,3 +62,10 @@ test("拒绝损坏的编辑区间，避免错误替换文档内容", () => {
   for (const range of [null, [], [NaN, 1], [0, 1.5], ["0", 1]])
     assert.equal(replace("abc", 2, [range], { version: 2, id: 0, value: "q" }, "\n"), undefined);
 });
+
+test("拒绝在 UTF-16 字符中间截断的编辑请求", () => {
+  const edit = (start, end) => replace("a😀b", 1, [[start, end]], {version: 1, id: 0, value: "x"}, "\n");
+  assert.equal(edit(2,3), undefined);
+  assert.equal(edit(1,2), undefined);
+  assert.equal(edit(1,3).text, "x");
+});
