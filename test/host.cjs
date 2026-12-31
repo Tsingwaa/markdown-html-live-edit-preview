@@ -356,6 +356,9 @@ exports.run = async () => {
       t.viewType.endsWith("mdhtmleditor.preview") &&
       t.uri.fsPath === targetMd,
   );
+  await waitFor("linked document rendered", () =>
+    api.panel(v.Uri.file(targetMd))?.receipts.some((r) => r.heading === "Target Heading"),
+  );
   await closeLinkTabs(parentFile, targetMd);
 
   const jumpFile = path.join(linksDir, "jump.md");

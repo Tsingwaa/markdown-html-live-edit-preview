@@ -31,3 +31,16 @@ for (const focused of [true, false]) {
     });
   }
 }
+
+test("repeated document measurements issue one navigation per webview", (t) => {
+  const { window } = new JSDOM('<main><a data-link="1"></a></main>', { runScripts: "outside-only" });
+  t.after(() => window.close());
+  window.eval(probe);
+  const main = window.document.querySelector("main");
+  let clicks = 0;
+  main.addEventListener("click", () => clicks++);
+  assert.equal(window.clickLinkOnce(main), true);
+  main.innerHTML = '<a data-link="1"></a>';
+  assert.equal(window.clickLinkOnce(main), false);
+  assert.equal(clicks, 1);
+});
