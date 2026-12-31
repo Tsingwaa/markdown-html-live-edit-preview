@@ -61,3 +61,8 @@ test('arrow keys navigate only visible outline headings',()=>{
  links[0].dispatchEvent(new w.KeyboardEvent('keydown',{key:'End',bubbles:true})); assert.equal(d.activeElement,links[1]);
  links[1].dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowUp',bubbles:true})); assert.equal(d.activeElement,links[0]); close();
 });
+
+test('size controls have descriptive accessible names',()=>{
+ const {d,send,close}=setup(); send();
+ assert.deepEqual([...d.querySelectorAll('.btn-size')].map(x=>x.getAttribute('aria-label')),['Decrease preview text size','Increase preview text size']); close();
+});

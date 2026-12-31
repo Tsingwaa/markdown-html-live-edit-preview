@@ -254,6 +254,8 @@ import { htmlPage, textHit } from "./page.mjs";
     b.type = "button";
     b.textContent = label;
     if (className) b.className = className;
+    if (className.includes("btn-size"))
+      b.setAttribute("aria-label", label === "A-" ? "Decrease preview text size" : "Increase preview text size");
     b.onclick = action;
     parent.append(b);
     return b;
