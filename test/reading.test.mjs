@@ -17,3 +17,15 @@ test('outline reports its expanded state and current heading',()=>{
   assert.equal(d.querySelector('.toc-active').getAttribute('aria-current'),'location');
   d.querySelector('.toc-close').click(); assert.equal(button.getAttribute('aria-expanded'),'false'); close();
 });
+
+test('outline filter matches case-insensitively and survives document refresh',()=>{
+  const {w,d,send,close}=setup(); send(); d.querySelector('.btn-outline').click();
+  const search=d.querySelector('.toc-search'); search.focus(); search.value=' TWO ';
+  search.dispatchEvent(new w.Event('input',{bubbles:true}));
+  assert.deepEqual([...d.querySelectorAll('.toc-list li')].map(x=>x.hidden),[true,false]);
+  assert.equal(d.querySelector('.toc-count').textContent,'1/2');
+  send(); assert.equal(d.querySelector('.toc-search').value,' TWO ');
+  assert.equal(d.activeElement,d.querySelector('.toc-search'));
+  d.querySelector('.toc-search').value='missing'; d.querySelector('.toc-search').dispatchEvent(new w.Event('input'));
+  assert.equal(d.querySelector('.toc-empty').hidden,false); close();
+});

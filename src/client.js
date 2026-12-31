@@ -310,6 +310,8 @@ import { htmlPage, textHit } from "./page.mjs";
   function renderToc(headings, onJump) {
     if (!toc) return;
     const prevScroll = toc.scrollTop;
+    const searchValue = toc.querySelector(".toc-search")?.value ?? "";
+    const searchFocused = document.activeElement === toc.querySelector(".toc-search");
     toc.replaceChildren();
     if (!headings?.length) {
       toc.hidden = true;
@@ -356,7 +358,31 @@ import { htmlPage, textHit } from "./page.mjs";
       li.append(btn);
       list.append(li);
     }
-    toc.append(header, list);
+    const search = document.createElement("input");
+    search.type = "search";
+    search.className = "toc-search";
+    search.setAttribute("aria-label", "Filter outline headings");
+    search.placeholder = "Filter headings";
+    search.value = searchValue;
+    const empty = document.createElement("p");
+    empty.className = "toc-empty";
+    empty.textContent = "No matching headings";
+    empty.setAttribute("role", "status");
+    function filter() {
+      const query = search.value.trim().toLocaleLowerCase();
+      let visible = 0;
+      for (const li of list.children) {
+        const match = li.textContent.toLocaleLowerCase().includes(query);
+        li.hidden = !match;
+        if (match) visible++;
+      }
+      empty.hidden = visible > 0;
+      count.textContent = query ? `${visible}/${headings.length}` : String(headings.length);
+    }
+    search.addEventListener("input", filter);
+    toc.append(header, search, list, empty);
+    filter();
+    if (searchFocused) search.focus({ preventScroll: true });
     toc.scrollTop = prevScroll;
   }
 
