@@ -191,6 +191,8 @@ export function resolveLink(
     isPosixAbs = fsPath.startsWith("/");
   }
 
+  // Reject network shares after decoding, including mixed separators.
+  if (/^[\\/]{2}/.test(fsPath)) return;
   const { path: cleanPath, fragment, line } = parseLineSpec(fsPath, rawFragment);
   if (!cleanPath) {
     return rawFragment ? { kind: "anchor", fragment } : undefined;

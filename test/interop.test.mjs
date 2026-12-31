@@ -13,3 +13,9 @@ test("工作区内以双点开头的合法目录可正常打开", () => {
   assert.equal(isWithin("/ws/../outside", "/ws"), false);
   assert.equal(isWithin("/", "/ws"), false);
 });
+
+test("阻止链接将网络共享地址当作本地文档读取", () => {
+  for (const url of [String.raw`\\host\share\doc.md`, "%2f%2fhost/a", "/%5chost/a", "file:////host/path"])
+    assert.equal(link(url), undefined);
+  assert.equal(link("file:///tmp/doc.md").kind, "local");
+});
