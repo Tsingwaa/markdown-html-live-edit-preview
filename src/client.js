@@ -376,10 +376,11 @@ import { htmlPage, textHit } from "./page.mjs";
     empty.textContent = "No matching headings";
     empty.setAttribute("role", "status");
     function filter() {
-      const query = search.value.trim().toLocaleLowerCase();
+      const normalize = (text) => text.normalize("NFKC").toLocaleLowerCase();
+      const query = normalize(search.value.trim());
       let visible = 0;
       for (const li of list.children) {
-        const match = li.textContent.toLocaleLowerCase().includes(query);
+        const match = normalize(li.textContent).includes(query);
         li.hidden = !match;
         if (match) visible++;
       }

@@ -72,3 +72,9 @@ test('outline filter exposes its results and count to assistive technology',()=>
  assert.equal(d.querySelector('.toc-search').getAttribute('aria-controls'),d.querySelector('.toc-list').id);
  assert.equal(d.querySelector('.toc-count').getAttribute('aria-live'),'polite'); close();
 });
+
+test('outline search matches equivalent Unicode forms',()=>{
+ const {w,d,send,close}=setup(); send({headings:[{level:1,id:'x',text:'Café Ａ'}]});
+ const search=d.querySelector('.toc-search'); search.value='cafe\u0301 a'; search.dispatchEvent(new w.Event('input'));
+ assert.equal(d.querySelector('.toc-list li').hidden,false); close();
+});
