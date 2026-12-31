@@ -766,10 +766,13 @@ export function markdown(source, add, image, link, meta = null) {
               first.content = first.content.slice(taskMatch[0].length);
               if (continuation && !first.content && t.children[1]?.type === "softbreak")
                 t.children.splice(1, 1);
+              const label = inlineLabel(t.children)
+                .replace(mathTokenRe, (_, n) => rawValues[Number(n)] ?? "")
+                .trim();
               taskCheckboxToken = {
                 ...first,
                 type: "html_inline",
-                content: `<input type="checkbox" class="task-checkbox" data-check="${checkId}"${checked ? " checked" : ""}> `,
+                content: `<input type="checkbox" class="task-checkbox" data-check="${checkId}" aria-label="${escapeAttr(label || "Task")}"${checked ? " checked" : ""}> `,
               };
             }
           }

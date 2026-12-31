@@ -97,6 +97,14 @@ test("task checkboxes support a description on a continuation line", () => {
   const source = "- [ ]\r\n  **Continue here**\r\n- [x]ordinary";
   const { parts, output } = preview(source);
   assert.deepEqual(parts, ["- [ ]\r\n  **Continue here**", "[ ]", "- [x]ordinary"]);
-  assert.match(output, /data-check="1"> <strong>Continue here<\/strong>/);
+  assert.match(output, /data-check="1"[^>]*> <strong>Continue here<\/strong>/);
   assert.match(output, /\[x\]ordinary/);
+});
+
+test("task checkboxes expose their description as an accessible name", () => {
+  const { output, parts } = preview('- [X] **Fix** "A&B" $x$\n- [ ] ![diagram](a.png)');
+  assert.match(output, /aria-label="Fix &quot;A&amp;B&quot; \$x\$" checked/);
+  assert.match(output, /aria-label="diagram"/);
+  assert.ok(parts.includes("[X]"));
+  assert.ok(parts.includes("[ ]"));
 });
