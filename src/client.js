@@ -318,6 +318,7 @@ import { htmlPage, textHit } from "./page.mjs";
     const prevScroll = toc.scrollTop;
     const searchValue = toc.querySelector(".toc-search")?.value ?? "";
     const searchFocused = document.activeElement === toc.querySelector(".toc-search");
+    const closeFocused = document.activeElement === toc.querySelector(".toc-close");
     const searchSelection = searchFocused
       ? [document.activeElement.selectionStart, document.activeElement.selectionEnd, document.activeElement.selectionDirection]
       : null;
@@ -396,7 +397,7 @@ import { htmlPage, textHit } from "./page.mjs";
     }
     search.addEventListener("input", filter);
     search.addEventListener("keydown", (event) => {
-      if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      if (event.isComposing || event.keyCode === 229 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
       if (event.key === "Escape" && search.value) {
         event.preventDefault();
         event.stopPropagation();
@@ -417,7 +418,7 @@ import { htmlPage, textHit } from "./page.mjs";
       }
     });
     list.addEventListener("keydown", (event) => {
-      if (event.isComposing || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      if (event.isComposing || event.keyCode === 229 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
       if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
       const visible = [...list.querySelectorAll("li:not([hidden]) .toc-link")];
       const index = visible.indexOf(document.activeElement);
@@ -432,11 +433,21 @@ import { htmlPage, textHit } from "./page.mjs";
       event.preventDefault();
       visible[next]?.focus();
     });
+    toc.onkeydown = (event) => {
+      if (event.isComposing || event.keyCode === 229 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        setTocOpen(false);
+      }
+    };
     toc.append(header, search, list, empty);
     filter();
     if (searchFocused) {
       search.focus({ preventScroll: true });
       search.setSelectionRange(...searchSelection);
+    } else if (closeFocused) {
+      closeBtn.focus({ preventScroll: true });
     } else if (focusedId != null) {
       const target = [...list.querySelectorAll("li:not([hidden]) .toc-link")]
         .find((link) => link.dataset.tocId === focusedId);
@@ -575,7 +586,7 @@ import { htmlPage, textHit } from "./page.mjs";
       if (pasteLink(input, e)) e.preventDefault();
     });
     input.addEventListener("keydown", (e) => {
-      if (e.isComposing) return;
+      if (e.isComposing || e.keyCode === 229) return;
       if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
         commit(false);
@@ -691,7 +702,7 @@ import { htmlPage, textHit } from "./page.mjs";
     }
   });
   document.addEventListener("keydown", (e) => {
-    if (e.isComposing) return;
+    if (e.isComposing || e.keyCode === 229) return;
     const save = (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s";
     if (save) {
       e.preventDefault();
@@ -699,7 +710,7 @@ import { htmlPage, textHit } from "./page.mjs";
       else post("save");
       return;
     }
-    if (e.key === "Escape") {
+    if (e.key === "Escape" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
       if (current) {
         e.preventDefault();
         commit(false);

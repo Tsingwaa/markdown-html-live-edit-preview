@@ -909,7 +909,7 @@ body.vscode-high-contrast .hljs-built_in {
 
 @media (prefers-reduced-motion: reduce) {
   .anchor-flash { animation: none; }
-  body.toc-open main, .toc-link { transition: none; }
+  main, button.toc-link { transition: none; }
 }
 
 @media (forced-colors: active) {
