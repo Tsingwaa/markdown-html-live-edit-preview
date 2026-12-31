@@ -8,24 +8,59 @@ function write(input, from, to, text, start, end = start) {
 function inlineFormat(input, mark) {
   const { value, selectionStart: start, selectionEnd: end } = input;
   const selected = value.slice(start, end);
-  if (mark === "**" && selected.length >= 4 && selected.startsWith(mark) && selected.endsWith(mark)) {
+  if (
+    mark === "**" &&
+    selected.length >= 4 &&
+    selected.startsWith(mark) &&
+    selected.endsWith(mark)
+  ) {
     write(input, start, end, selected.slice(2, -2), start, end - 4);
     return;
   }
-  const italicBoundary = mark === "*" && value[start - 2] !== "*" && value[end + 1] !== "*";
-  const codeBoundary = mark === "`" && value[start - 2] !== "`" && value[end + 1] !== "`";
-  if ((mark === "**" || mark === "~~" || italicBoundary || codeBoundary) && value.slice(0, start).endsWith(mark) && value.slice(end).startsWith(mark)) {
-    write(input, start - mark.length, end + mark.length, selected, start - mark.length, end - mark.length);
+  const italicBoundary =
+    mark === "*" && value[start - 2] !== "*" && value[end + 1] !== "*";
+  let pad = "";
+  if (mark === "`") {
+    let longest = 0;
+    for (const match of selected.matchAll(/`+/g))
+      longest = Math.max(longest, match[0].length);
+    mark = "`".repeat(longest + 1);
+    if (
+      /^`|`$/.test(selected) ||
+      (selected.startsWith(" ") && selected.endsWith(" ") && selected.trim())
+    )
+      pad = " ";
+  }
+  const offset = mark.length + pad.length;
+  const left = value.slice(0, start),
+    right = value.slice(end);
+  const codeBoundary =
+    mark.startsWith("`") &&
+    value[start - offset - 1] !== "`" &&
+    value[end + offset] !== "`";
+  if (
+    (mark === "**" || mark === "~~" || italicBoundary || codeBoundary) &&
+    left.endsWith(mark + pad) &&
+    right.startsWith(pad + mark)
+  ) {
+    write(
+      input,
+      start - offset,
+      end + offset,
+      selected,
+      start - offset,
+      end - offset,
+    );
     return;
   }
-  if (mark === "`" && selected.includes("`")) {
-    const longest = Math.max(...Array.from(selected.matchAll(/`+/g), match => match[0].length));
-    mark = "`".repeat(longest + 1);
-  }
-  const pad = mark.startsWith("`") && (/^`|`$/.test(selected) ||
-    (selected.startsWith(" ") && selected.endsWith(" ") && selected.trim())) ? " " : "";
-  const offset = mark.length + pad.length;
-  write(input, start, end, mark + pad + selected + pad + mark, start + offset, end + offset);
+  write(
+    input,
+    start,
+    end,
+    mark + pad + selected + pad + mark,
+    start + offset,
+    end + offset,
+  );
 }
 
 function linkLabel(text) {
@@ -43,13 +78,15 @@ function selectedLines(input) {
 
 function formatLines(input, transform) {
   const { from, to, lines } = selectedLines(input);
-  const start = input.selectionStart, end = input.selectionEnd;
+  const start = input.selectionStart,
+    end = input.selectionEnd;
   const updated = transform(lines);
   const text = updated.join("\n");
   if (text === lines.join("\n")) return;
   // Prefix changes keep offsets relative to the unchanged end of each line.
   function move(offset) {
-    let oldLine = from, newLine = from;
+    let oldLine = from,
+      newLine = from;
     for (let i = 0; i < lines.length; i++) {
       const oldEnd = oldLine + lines[i].length;
       if (offset <= oldEnd) {
@@ -71,11 +108,18 @@ function listLine(line, marker) {
 function insideCodeFence(source) {
   let fence = "";
   for (const line of source.split("\n")) {
-    const match = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line.replace(/^(?: {0,3}>[ \t]?)+/, ""));
+    const match = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(
+      line.replace(/^(?: {0,3}>[ \t]?)+/, ""),
+    );
     if (!match) continue;
     const [, marker, rest] = match;
     if (fence) {
-      if (marker[0] === fence[0] && marker.length >= fence.length && !rest.trim()) fence = "";
+      if (
+        marker[0] === fence[0] &&
+        marker.length >= fence.length &&
+        !rest.trim()
+      )
+        fence = "";
     } else if (marker[0] === "~" || !rest.includes("`")) {
       fence = marker;
     }
@@ -89,7 +133,9 @@ function continueLine(input) {
   const from = value.slice(0, caret).lastIndexOf("\n") + 1;
   const prefix = value.slice(from, caret);
   const quote = /^(?: {0,3}>[ \t]?)+/.exec(prefix)?.[0] || "";
-  const item = /^([ \t]*)([-+*]|\d{1,9}[.)])([ \t]+)(.*)$/.exec(prefix.slice(quote.length));
+  const item = /^([ \t]*)([-+*]|\d{1,9}[.)])([ \t]+)(.*)$/.exec(
+    prefix.slice(quote.length),
+  );
   if ((!item && !quote) || insideCodeFence(value.slice(0, from))) return false;
   if (!item) {
     const body = prefix.slice(quote.length);
@@ -116,13 +162,27 @@ function continueLine(input) {
     marker = nextNumber.padStart(digits.length, "0") + marker.at(-1);
   }
   const task = /^\[[ xX]\]([ \t]+|$)/.exec(item[4]);
-  const next = "\n" + quote + item[1] + marker + item[3] + (task ? "[ ]" + (task[1] || " ") : "");
+  const next =
+    "\n" +
+    quote +
+    item[1] +
+    marker +
+    item[3] +
+    (task ? "[ ]" + (task[1] || " ") : "");
   write(input, caret, end, next, caret + next.length);
   return true;
 }
 
 export function editShortcut(input, event) {
-  if (event.isComposing || event.keyCode === 229 || event.altKey) return false;
+  if (
+    input.readOnly ||
+    input.disabled ||
+    event.defaultPrevented ||
+    event.isComposing ||
+    event.keyCode === 229 ||
+    event.altKey
+  )
+    return false;
   const mod = event.metaKey || event.ctrlKey;
   const key = event.key.toLowerCase();
   const marks = { b: "**", i: "*", e: "`" };
@@ -141,61 +201,95 @@ export function editShortcut(input, event) {
     write(input, start, end, "[" + label + "]()", caret);
     return true;
   }
-  const digit = /^Digit([1-6])$/.exec(event.code)?.[1] ?? (/^[1-6]$/.test(key) ? key : "");
+  const digit =
+    /^Digit([1-6])$/.exec(event.code)?.[1] ?? (/^[1-6]$/.test(key) ? key : "");
   if (mod && event.shiftKey && digit) {
-    formatLines(input, lines => lines.map(line =>
-      line.replace(/^( {0,3})(?:#{1,6}(?:[ \t]+|$))?/, "$1" + "#".repeat(Number(digit)) + " ")));
+    formatLines(input, (lines) =>
+      lines.map((line) =>
+        line.replace(
+          /^( {0,3})(?:#{1,6}(?:[ \t]+|$))?/,
+          "$1" + "#".repeat(Number(digit)) + " ",
+        ),
+      ),
+    );
     return true;
   }
   if (mod && event.shiftKey && (event.code === "Digit0" || key === "0")) {
-    formatLines(input, lines => lines.map(line =>
-      line.replace(/^( {0,3})#{1,6}(?:[ \t]+|$)/, "$1")));
+    formatLines(input, (lines) =>
+      lines.map((line) => line.replace(/^( {0,3})#{1,6}(?:[ \t]+|$)/, "$1")),
+    );
     return true;
   }
   if (mod && event.shiftKey && (key === "." || event.code === "Period")) {
     const quoted = /^( {0,3})> ?/;
-    formatLines(input, lines => {
-      const remove = lines.every(line => quoted.test(line));
-      return lines.map(line => remove ? line.replace(quoted, "$1") : "> " + line);
+    formatLines(input, (lines) => {
+      const remove = lines.every((line) => quoted.test(line));
+      return lines.map((line) =>
+        remove ? line.replace(quoted, "$1") : "> " + line,
+      );
     });
     return true;
   }
   if (mod && event.shiftKey && (event.code === "Digit8" || key === "8")) {
-    formatLines(input, lines => {
-      const remove = lines.every(line => /^\s*[-+*][ \t]+/.test(line));
-      return lines.map(line => remove ? line.replace(listPrefix, "$1") : listLine(line, "- "));
+    formatLines(input, (lines) => {
+      const remove = lines.every((line) => /^\s*[-+*][ \t]+/.test(line));
+      return lines.map((line) =>
+        remove ? line.replace(listPrefix, "$1") : listLine(line, "- "),
+      );
     });
     return true;
   }
   if (mod && event.shiftKey && (event.code === "Digit7" || key === "7")) {
-    formatLines(input, lines => {
-      const remove = lines.every(line => /^\s*\d{1,9}[.)][ \t]+/.test(line));
+    formatLines(input, (lines) => {
+      const remove = lines.every((line) => /^\s*\d{1,9}[.)][ \t]+/.test(line));
       let index = 0;
-      return lines.map(line => remove ? line.replace(listPrefix, "$1") : listLine(line, ++index + ". "));
+      return lines.map((line) =>
+        remove
+          ? line.replace(listPrefix, "$1")
+          : listLine(line, ++index + ". "),
+      );
     });
     return true;
   }
   if (mod && event.shiftKey && (event.code === "Digit9" || key === "9")) {
     const task = /^(\s*)(?:[-+*]|\d{1,9}[.)])[ \t]+\[[ xX]\][ \t]+/;
-    formatLines(input, lines => {
-      const remove = lines.every(line => task.test(line));
-      return lines.map(line => remove ? line.replace(task, "$1") :
-        task.test(line) ? line : listLine(line, "- [ ] "));
+    formatLines(input, (lines) => {
+      const remove = lines.every((line) => task.test(line));
+      return lines.map((line) =>
+        remove
+          ? line.replace(task, "$1")
+          : task.test(line)
+            ? line
+            : listLine(line, "- [ ] "),
+      );
     });
     return true;
   }
   if (mod && event.shiftKey && key === "c") {
     const task = /^(\s*(?:[-+*]|\d{1,9}[.)])[ \t]+)\[([ xX])\](?=[ \t]|$)/;
     const { lines } = selectedLines(input);
-    if (!lines.some(line => task.test(line))) return false;
-    const check = lines.some(line => task.exec(line)?.[2] === " ");
-    formatLines(input, rows => rows.map(line => line.replace(task, "$1[" + (check ? "x" : " ") + "]")));
+    if (!lines.some((line) => task.test(line))) return false;
+    const check = lines.some((line) => task.exec(line)?.[2] === " ");
+    formatLines(input, (rows) =>
+      rows.map((line) => line.replace(task, "$1[" + (check ? "x" : " ") + "]")),
+    );
     return true;
   }
   if (!mod && !event.shiftKey && key === "enter") return continueLine(input);
   if (!mod && key === "tab") {
-    formatLines(input, lines => lines.map(line =>
-      event.shiftKey ? line.replace(/^(?:  |\t| )/, "") : "  " + line));
+    formatLines(input, (lines) =>
+      lines.map((line) =>
+        event.shiftKey ? line.replace(/^(?:  |\t| )/, "") : "  " + line,
+      ),
+    );
+    return true;
+  }
+  if (!mod && event.shiftKey && key === "enter") {
+    const { value, selectionStart: start, selectionEnd: end } = input;
+    const from = value.slice(0, start).lastIndexOf("\n") + 1;
+    if (insideCodeFence(value.slice(0, from))) return false;
+    const spaces = / *$/.exec(value.slice(from, start))[0].length;
+    write(input, start - spaces, end, "  \n", start - spaces + 3);
     return true;
   }
   return false; // unbound
@@ -203,7 +297,14 @@ export function editShortcut(input, event) {
 
 export function pasteLink(input, event) {
   const { value, selectionStart: start, selectionEnd: end } = input;
-  if (start === end || event.defaultPrevented || event.isComposing) return false;
+  if (
+    input.readOnly ||
+    input.disabled ||
+    start === end ||
+    event.defaultPrevented ||
+    event.isComposing
+  )
+    return false;
   const url = event.clipboardData?.getData("text/plain")?.trim();
   if (!url || !/^https?:\/\/[^\s<>]+$/i.test(url)) return false;
   try {
@@ -212,8 +313,10 @@ export function pasteLink(input, event) {
     return false;
   }
   const label = linkLabel(value.slice(start, end));
-  const destination = url.replace(/[()\\]/g, ch =>
-    "%" + ch.charCodeAt(0).toString(16).toUpperCase());
+  const destination = url.replace(
+    /[()\\]/g,
+    (ch) => "%" + ch.charCodeAt(0).toString(16).toUpperCase(),
+  );
   const link = "[" + label + "](" + destination + ")";
   write(input, start, end, link, start + link.length);
   return true;

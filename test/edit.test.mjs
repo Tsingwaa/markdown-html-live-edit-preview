@@ -12,8 +12,14 @@ function run(value, start, end, key, options = {}) {
   let changes = 0;
   input.addEventListener("input", () => changes++);
   const handled = editShortcut(input, { key, ctrlKey: true, ...options });
-  return { value: input.value, start: input.selectionStart, end: input.selectionEnd,
-    direction: input.selectionDirection, handled, changes };
+  return {
+    value: input.value,
+    start: input.selectionStart,
+    end: input.selectionEnd,
+    direction: input.selectionDirection,
+    handled,
+    changes,
+  };
 }
 
 test("toggle bold on selected content", () => {
@@ -59,7 +65,8 @@ test("paste URL onto selected label", () => {
   const input = window.document.createElement("textarea");
   input.value = "Docs";
   input.select();
-  const paste = text => pasteLink(input, { clipboardData: { getData: () => text } });
+  const paste = (text) =>
+    pasteLink(input, { clipboardData: { getData: () => text } });
   assert.equal(paste("arbitrary text"), false);
   assert.equal(paste("https://example.org/a(b)"), true);
   assert.equal(input.value, "[Docs](https://example.org/a%28b%29)");
@@ -71,7 +78,10 @@ test("change selected heading levels", () => {
 });
 
 test("convert headings to paragraphs", () => {
-  assert.equal(run("  ### Title\n#tag", 0, 16, "0", { shiftKey: true }).value, "  Title\n#tag");
+  assert.equal(
+    run("  ### Title\n#tag", 0, 16, "0", { shiftKey: true }).value,
+    "  Title\n#tag",
+  );
 });
 
 test("toggle multiline block quote", () => {
@@ -118,7 +128,10 @@ test("increment ordered delimiter retaining zero padding", () => {
 });
 
 test("continue checked task as unchecked", () => {
-  assert.equal(run("- [X] done", 10, 10, "Enter", { ctrlKey: false }).value, "- [X] done\n- [ ] ");
+  assert.equal(
+    run("- [X] done", 10, 10, "Enter", { ctrlKey: false }).value,
+    "- [X] done\n- [ ] ",
+  );
 });
 
 test("exit empty bullet and task list safely", () => {
@@ -135,7 +148,10 @@ test("continue nested quote or exit one level", () => {
 
 test("continue task lists inside block quotes", () => {
   const o = { ctrlKey: false };
-  assert.equal(run("> 2) [x] hi", 11, 11, "Enter", o).value, "> 2) [x] hi\n> 3) [ ] ");
+  assert.equal(
+    run("> 2) [x] hi", 11, 11, "Enter", o).value,
+    "> 2) [x] hi\n> 3) [ ] ",
+  );
   assert.equal(run("> - ", 4, 4, "Enter", o).value, "> ");
 });
 
@@ -150,4 +166,41 @@ test("indent excludes unselected next line", () => {
 test("formatting preserves backward selection", () => {
   const r = run("abc", 0, 3, "b", { direction: "backward" });
   assert.deepEqual([r.start, r.end, r.direction], [2, 5, "backward"]);
+});
+
+test("insert Markdown hard break with Shift Enter", () => {
+  const o = { ctrlKey: false, shiftKey: true };
+  assert.equal(run("hi   there", 5, 5, "Enter", o).value, "hi  \nthere");
+  assert.equal(run("```\ncode", 8, 8, "Enter", o).handled, false);
+  assert.equal(
+    run("text", 4, 4, "Enter", { ...o, isComposing: true }).handled,
+    false,
+  );
+});
+
+test("paired code formatting restores padded source and selection", () => {
+  const first = run("`snippet`", 0, 9, "e");
+  const second = run(first.value, first.start, first.end, "e");
+  assert.deepEqual(
+    [second.value, second.start, second.end],
+    ["`snippet`", 0, 9],
+  );
+});
+
+test("conflict or disabled textarea stays untouched", () => {
+  const input = window.document.createElement("textarea");
+  input.value = "draft";
+  input.select();
+  for (const prop of ["readOnly", "disabled"]) {
+    input[prop] = true;
+    assert.equal(editShortcut(input, { key: "b", ctrlKey: true }), false);
+    assert.equal(
+      pasteLink(input, {
+        clipboardData: { getData: () => "https://example.org" },
+      }),
+      false,
+    );
+    assert.equal(input.value, "draft");
+    input[prop] = false;
+  }
 });
