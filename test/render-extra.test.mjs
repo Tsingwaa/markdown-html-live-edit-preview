@@ -206,3 +206,12 @@ test("only equal backtick runs shield math as Markdown code spans", () => {
   assert.equal(parts.filter((part) => part === "$x$").length, 1);
   assert.equal(parts.filter((part) => part === "$y$").length, 0);
 });
+
+test("HTML pre and code elements keep dollar-delimited formulas as literal code", () => {
+  const source = "<pre>$x < y$</pre>\n\nLiteral <code>$b$</code> followed by $c$.";
+  const { parts, output } = preview(source);
+  assert.match(output, /<pre>\$x &lt; y\$<\/pre>/);
+  assert.match(output, /<code>\$b\$<\/code>/);
+  assert.equal(output.match(/class="formula"/g)?.length, 1);
+  assert.deepEqual(parts, ["<pre>$x < y$</pre>", "Literal <code>$b$</code> followed by $c$.", "$c$"]);
+});

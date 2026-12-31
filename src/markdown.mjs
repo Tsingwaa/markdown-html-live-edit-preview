@@ -509,16 +509,25 @@ export function markdown(source, add, image, link, meta = null) {
   const mathTokenRe = new RegExp(prefix + "(\\d+)Z", "g");
   const literalMath = (text) =>
     text.replace(mathTokenRe, (_, n) => rawValues[Number(n)] ?? "");
-  const expandMathInTextNodes = (html) =>
+  const expandMathInTextNodes = (html, codeTags = []) =>
     html
       .split(/(<[^>]*>)/g)
-      .map((part, idx) =>
-        idx % 2
-          ? part.replace(mathTokenRe, (_, n) =>
-              escapeAttr(rawValues[Number(n)] ?? ""),
-            )
-          : part.replace(mathTokenRe, (_, n) => values[Number(n)]()),
-      )
+      .map((part, idx) => {
+        if (idx % 2) {
+          const codeTag = /^<(\/?)(code|pre)(?:\s|>)/.exec(part);
+          if (codeTag) {
+            const [, closing, tag] = codeTag;
+            if (!closing) codeTags.push(tag);
+            else if (codeTags.at(-1) === tag) codeTags.pop();
+          }
+          return part.replace(mathTokenRe, (_, n) =>
+            escapeAttr(rawValues[Number(n)] ?? ""),
+          );
+        }
+        return codeTags.length
+          ? part.replace(mathTokenRe, (_, n) => escape(rawValues[Number(n)] ?? ""))
+          : part.replace(mathTokenRe, (_, n) => values[Number(n)]());
+      })
       .join("");
   const usedSlugs = new Set();
   let listDepth = 0;
@@ -848,16 +857,19 @@ export function markdown(source, add, image, link, meta = null) {
         }
       }
 
+      const codeTags = [];
       t.children = t.children.flatMap((c) => {
         if (c.type === "html_inline") {
           return {
             ...c,
             content: expandMathInTextNodes(
               sanitizeMdHtml(c.content, image, link, null, literalMath),
+              codeTags,
             ),
           };
         }
         if (c.type !== "text") return c;
+        if (codeTags.length) return { ...c, content: literalMath(c.content) };
         return c.content.split(mathTokenRe).map((part, k) =>
           k % 2
             ? { ...c, type: "html_inline", content: values[Number(part)]() }
