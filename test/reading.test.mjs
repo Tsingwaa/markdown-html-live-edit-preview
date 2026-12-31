@@ -121,3 +121,11 @@ test('copy announces pending work and ignores an older result',async()=>{
  button.click(); await new Promise(r=>setTimeout(r,0)); assert.equal(button.textContent,'Copy failed');
  settle(); await new Promise(r=>setTimeout(r,0)); assert.equal(button.textContent,'Copy failed'); assert.equal(button.hasAttribute('aria-busy'),false); close();
 });
+
+test('outline scroll spy does not move the list while it contains keyboard focus',()=>{
+ const {w,d,send,close}=setup(); send(); d.querySelector('.btn-outline').click(); const toc=d.querySelector('#toc');
+ Object.defineProperty(toc,'clientHeight',{value:100}); Object.defineProperty(d.querySelector('.toc-link'),'offsetTop',{value:500});
+ toc.scrollTop=0; d.querySelector('.toc-search').focus();
+ w.requestAnimationFrame=cb=>{cb(); return 1}; w.dispatchEvent(new w.Event('scroll'));
+ assert.equal(toc.scrollTop,0); close();
+});

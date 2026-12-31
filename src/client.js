@@ -179,7 +179,7 @@ import { htmlPage, textHit } from "./page.mjs";
       else a.removeAttribute("aria-current");
       if (hit) matched = a;
     }
-    if (matched && !matched.parentElement.hidden && !toc.hidden && toc.clientHeight > 0) {
+    if (matched && !matched.parentElement.hidden && !toc.hidden && !toc.contains(document.activeElement) && toc.clientHeight > 0) {
       const top = matched.offsetTop;
       const bottom = top + matched.offsetHeight;
       if (top < toc.scrollTop + 40) toc.scrollTop = Math.max(0, top - 48);
