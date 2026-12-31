@@ -1,10 +1,15 @@
 import { htmlPage, textHit } from "./page.mjs";
 (() => {
   const api = acquireVsCodeApi(),
+    scriptNonce = document.currentScript.nonce,
     secret = document.currentScript.dataset.secret;
   document.currentScript.removeAttribute("data-secret");
   const mathCss = document.currentScript.dataset.math;
-  let mathStyle;
+  const mermaidJs = document.currentScript.dataset.mermaid;
+  let mathStyle,
+    mermaidReady,
+    mermaidSeq = 0;
+
   function loadMath(output) {
     if (!mathCss || mathStyle || !output.includes('class="katex"')) return;
     const link = document.createElement("link");
@@ -15,6 +20,97 @@ import { htmlPage, textHit } from "./page.mjs";
     });
     document.head.append(link);
   }
+
+  function loadMermaid(container) {
+    if (!mermaidJs || !container?.querySelector(".mermaid")) return;
+    if (!mermaidReady) {
+      mermaidReady = new Promise((resolve) => {
+        if (window.mermaid) return resolve(window.mermaid);
+        const s = document.createElement("script");
+        if (scriptNonce) s.nonce = scriptNonce;
+        s.src = mermaidJs;
+        s.onload = () => resolve(window.mermaid ?? null);
+        s.onerror = () => resolve(null);
+        document.head.append(s);
+      });
+    }
+    return mermaidReady;
+  }
+
+  async function renderMermaid(container) {
+    const blocks = [...(container?.querySelectorAll(".mermaid") ?? [])];
+    if (!blocks.length) return;
+    const mermaid = await loadMermaid(container);
+    if (!mermaid) return;
+    const dark =
+      document.body.classList.contains("vscode-dark") ||
+      document.body.classList.contains("vscode-high-contrast");
+    try {
+      mermaid.initialize({
+        startOnLoad: false,
+        securityLevel: "strict",
+        theme: dark ? "dark" : "default",
+      });
+    } catch {}
+    for (const pre of blocks) {
+      if (!pre.isConnected || pre.dataset.rendered) continue;
+      const source = pre.textContent ?? "";
+      const id = "mdhtml-mermaid-" + ++mermaidSeq;
+      try {
+        const result = await mermaid.render(id, source);
+        if (!pre.isConnected) continue;
+        const wrap = document.createElement("div");
+        wrap.className = "mermaid-rendered";
+        wrap.innerHTML = result.svg;
+        pre.replaceWith(wrap);
+      } catch (err) {
+        if (!pre.isConnected) continue;
+        pre.dataset.rendered = "error";
+        const box = document.createElement("div");
+        box.className = "mermaid-error";
+        const msg = document.createElement("div");
+        msg.className = "mermaid-error-title";
+        msg.textContent = "Mermaid error: " + (err?.message ?? String(err));
+        const raw = document.createElement("pre");
+        raw.textContent = source;
+        box.append(msg, raw);
+        pre.replaceWith(box);
+      }
+    }
+  }
+
+  function slugifyId(text) {
+    return String(text || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s-]/gu, "")
+      .replace(/[\s-]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+  }
+
+  function expandDetails(el) {
+    let node = el?.parentElement;
+    while (node && node !== main) {
+      if (node.localName === "details" && !node.open) node.open = true;
+      node = node.parentElement;
+    }
+  }
+
+  let userScrolled = false;
+  let programmaticScroll = false;
+  let programmaticTimer;
+  function markProgrammaticScroll(ms = 120) {
+    programmaticScroll = true;
+    clearTimeout(programmaticTimer);
+    programmaticTimer = setTimeout(() => {
+      programmaticScroll = false;
+    }, ms);
+  }
+  function scrollToY(y) {
+    markProgrammaticScroll(80);
+    window.scrollTo?.(0, y);
+  }
+
   // VS Code may destroy a hidden Webview before the final edit is acknowledged.
   // Keep only that unconfirmed input. Never replay it into a newer document.
   const state = api.getState?.() ?? {};
@@ -22,6 +118,13 @@ import { htmlPage, textHit } from "./page.mjs";
   function persist() {
     api.setState?.(state);
   }
+  function applyMdFontSize(size) {
+    const clamped = Math.min(20, Math.max(13, Math.round(Number(size) || 15)));
+    document.documentElement.style.setProperty("--md-font-size", clamped + "px");
+    return clamped;
+  }
+  if (state.fontSize) applyMdFontSize(state.fontSize);
+
   function checkpoint(value) {
     const ticket = crypto.randomUUID();
     state.draft = { ticket, value };
@@ -34,37 +137,231 @@ import { htmlPage, textHit } from "./page.mjs";
       persist();
     }
   }
-  window.addEventListener("scroll", () => {
-    if (!doc?.isHtml) {
-      state.y = window.scrollY;
-      persist();
-    }
-  });
+
   const main = document.querySelector("main"),
-    tools = document.querySelector("#tools");
+    tools = document.querySelector("#tools"),
+    toc = document.querySelector("#toc");
   let doc,
     current,
     pending,
+    checkTicket = null,
     queued,
     nextMode,
+    outlineBtn = null,
+    spyRaf = 0,
     seq = 0;
+
+  function setTocOpen(open) {
+    if (!toc) return;
+    const hasItems = !!toc.querySelector(".toc-list");
+    const next = !!(open && hasItems);
+    toc.hidden = !next;
+    document.body.classList.toggle("toc-open", next && !doc?.isHtml);
+    outlineBtn?.classList.toggle("is-active", next);
+    state.tocOpen = next;
+    persist();
+    if (next && !doc?.isHtml) updateScrollSpy();
+  }
+
+  function setActiveToc(id) {
+    if (!toc || !id) return;
+    let matched = null;
+    for (const a of toc.querySelectorAll(".toc-link")) {
+      const hit = a.dataset.tocId === id;
+      a.classList.toggle("toc-active", hit);
+      if (hit) matched = a;
+    }
+    if (matched && !toc.hidden && toc.clientHeight > 0) {
+      const top = matched.offsetTop;
+      const bottom = top + matched.offsetHeight;
+      if (top < toc.scrollTop + 40) toc.scrollTop = Math.max(0, top - 48);
+      else if (bottom > toc.scrollTop + toc.clientHeight - 8)
+        toc.scrollTop = bottom - toc.clientHeight + 16;
+    }
+  }
+
+  function updateScrollSpy() {
+    if (!toc || toc.hidden || !doc || doc.isHtml) return;
+    const nodes = [
+      ...main.querySelectorAll("h1[id], h2[id], h3[id], h4[id], h5[id], h6[id]"),
+    ];
+    if (current?.activeHeadingId && current.input?.isConnected) {
+      const entry = {
+        id: current.activeHeadingId,
+        top: current.input.getBoundingClientRect().top,
+        el: current.input,
+      };
+      const items = [
+        ...nodes.map((n) => ({
+          id: n.id,
+          top: n.getBoundingClientRect().top,
+          el: n,
+        })),
+        entry,
+      ].sort((a, b) =>
+        a.el === b.el
+          ? 0
+          : a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING
+            ? -1
+            : 1,
+      );
+      let activeId = items[0].id;
+      for (const item of items) {
+        if (item.top <= 96) activeId = item.id;
+        else break;
+      }
+      setActiveToc(activeId);
+      return;
+    }
+    if (!nodes.length) return;
+    let activeId = nodes[0].id;
+    for (const h of nodes) {
+      if (h.getBoundingClientRect().top <= 96) activeId = h.id;
+      else break;
+    }
+    setActiveToc(activeId);
+  }
+
+  window.addEventListener("scroll", () => {
+    if (!doc?.isHtml) {
+      if (!programmaticScroll) userScrolled = true;
+      state.y = window.scrollY;
+      persist();
+      if (!toc?.hidden && !spyRaf) {
+        spyRaf = (window.requestAnimationFrame ?? ((cb) => setTimeout(cb, 16)))(() => {
+          spyRaf = 0;
+          updateScrollSpy();
+        });
+      }
+    }
+  });
+
   function post(type, data = {}) {
     if (type === "input" || type === "commit")
       data.ticket = checkpoint(data.value);
     api.postMessage({ secret, type, version: doc?.version, ...data });
   }
-  function button(label, action) {
+  function button(label, action, parent = tools, className = "") {
     const b = document.createElement("button");
+    b.type = "button";
     b.textContent = label;
+    if (className) b.className = className;
     b.onclick = action;
-    tools.append(b);
+    parent.append(b);
+    return b;
   }
+
+  function scrollToMdAnchor(fragment) {
+    if (!fragment) {
+      markProgrammaticScroll(200);
+      window.scrollTo?.(0, 0);
+      return;
+    }
+    let decoded = fragment;
+    try {
+      decoded = decodeURIComponent(fragment);
+    } catch {}
+    const idNodes = [...main.querySelectorAll("[id]")];
+    let el = idNodes.find((node) => node.id === decoded);
+    if (!el) {
+      const targetLower = decoded.toLowerCase();
+      const targetSlug = slugifyId(decoded);
+      el = idNodes.find(
+        (node) =>
+          node.id.toLowerCase() === targetLower ||
+          (targetSlug && slugifyId(node.id) === targetSlug),
+      );
+    }
+    if (!el) {
+      el = [...main.querySelectorAll("[name]")].find(
+        (node) => node.getAttribute("name") === decoded,
+      );
+    }
+    if (!el) {
+      if (
+        current?.activeHeadingId &&
+        (current.activeHeadingId === decoded ||
+          current.activeHeadingId.toLowerCase() === decoded.toLowerCase() ||
+          (slugifyId(decoded) &&
+            slugifyId(current.activeHeadingId) === slugifyId(decoded)))
+      ) {
+        markProgrammaticScroll(200);
+        current.input.scrollIntoView?.({ block: "start" });
+        setActiveToc(current.activeHeadingId);
+      }
+      return;
+    }
+    expandDetails(el);
+    markProgrammaticScroll(250);
+    el.scrollIntoView({ block: "start" });
+    el.classList.remove("anchor-flash");
+    void el.offsetWidth;
+    el.classList.add("anchor-flash");
+    setTimeout(() => el.classList.remove("anchor-flash"), 1400);
+    if (el.id) setActiveToc(el.id);
+  }
+
+  function renderToc(headings, onJump) {
+    if (!toc) return;
+    const prevScroll = toc.scrollTop;
+    toc.replaceChildren();
+    if (!headings?.length) {
+      toc.hidden = true;
+      document.body.classList.remove("toc-open");
+      return;
+    }
+    const header = document.createElement("div");
+    header.className = "toc-header";
+    const title = document.createElement("span");
+    title.className = "toc-title";
+    title.textContent = "Outline ";
+    const count = document.createElement("span");
+    count.className = "toc-count";
+    count.textContent = String(headings.length);
+    title.append(count);
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "toc-close";
+    closeBtn.setAttribute("aria-label", "Close outline");
+    closeBtn.textContent = "×";
+    closeBtn.onclick = () => setTocOpen(false);
+    header.append(title, closeBtn);
+
+    const list = document.createElement("ul");
+    list.className = "toc-list";
+    const minLevel = Math.min(...headings.map((h) => h.level || 1));
+    for (const h of headings) {
+      const li = document.createElement("li");
+      const depth = Math.min(3, Math.max(0, (h.level || 1) - minLevel));
+      li.className = "toc-depth-" + depth;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "toc-link";
+      const tocKey = h.id || String(h.index ?? "");
+      btn.dataset.tocId = tocKey;
+      btn.textContent = h.text || h.id || "Section";
+      btn.title = h.text || h.id || "";
+      btn.onclick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setActiveToc(tocKey);
+        onJump(h);
+      };
+      li.append(btn);
+      list.append(li);
+    }
+    toc.append(header, list);
+    toc.scrollTop = prevScroll;
+  }
+
   function conflict() {
     current.conflict = true;
     checkpoint(current.input.value);
     post("conflict");
     nextMode = null;
     queued = null;
+    if (toc) toc.hidden = true;
+    document.body.classList.remove("toc-open");
     tools.textContent = "Document changed. Copy your draft before reloading. ";
     button("Discard draft and reload", () => post("reload"));
     current.input.readOnly = true;
@@ -97,7 +394,21 @@ import { htmlPage, textHit } from "./page.mjs";
       state.scroll = scroll;
       persist();
     },
+    (action) => {
+      if (action === "save") {
+        if (current) commit(true);
+        else post("save");
+      } else if (action === "escape") {
+        if (current) commit(false);
+        else if (toc && !toc.hidden) setTocOpen(false);
+      } else if (action === "click") {
+        if (toc && !toc.hidden && (window.innerWidth || 1280) < 1120) {
+          setTocOpen(false);
+        }
+      }
+    },
   );
+  if (state.htmlScale && state.htmlScale !== 1) page.setScale(state.htmlScale);
 
   function startHtml(el, id) {
     const text = doc.texts[id];
@@ -122,6 +433,49 @@ import { htmlPage, textHit } from "./page.mjs";
       if (el) startHtml(el, id);
     }
   }
+  function wrapSelection(input, before, after) {
+    const s = input.selectionStart;
+    const e = input.selectionEnd;
+    const selected = input.value.slice(s, e);
+    const replacement = before + selected + after;
+    input.setRangeText(replacement, s, e, "select");
+    if (s === e) {
+      input.setSelectionRange(s + before.length, s + before.length);
+    } else {
+      input.setSelectionRange(s + before.length, e + before.length);
+    }
+    input.dispatchEvent(new InputEvent("input", { bubbles: true }));
+  }
+  function indentSelection(input, outdent) {
+    const value = input.value;
+    const start = input.selectionStart;
+    const end = input.selectionEnd;
+    const lineStart = value.lastIndexOf("\n", Math.max(0, start - 1)) + 1;
+    const lineEndIdx = value.indexOf("\n", end);
+    const lineEnd = lineEndIdx === -1 ? value.length : lineEndIdx;
+    const block = value.slice(lineStart, lineEnd);
+    const lines = block.split("\n");
+    let firstDelta = 0;
+    let totalDelta = 0;
+    const updated = lines.map((line, idx) => {
+      if (outdent) {
+        const m = /^(  |\t| )/.exec(line);
+        if (!m) return line;
+        const removed = m[1].length;
+        if (idx === 0) firstDelta = -removed;
+        totalDelta -= removed;
+        return line.slice(removed);
+      }
+      if (idx === 0) firstDelta = 2;
+      totalDelta += 2;
+      return "  " + line;
+    });
+    input.setRangeText(updated.join("\n"), lineStart, lineEnd, "preserve");
+    const nextStart = Math.max(lineStart, start + firstDelta);
+    const nextEnd = Math.max(nextStart, end + totalDelta);
+    input.setSelectionRange(nextStart, nextEnd);
+    input.dispatchEvent(new InputEvent("input", { bubbles: true }));
+  }
   function start(target) {
     const id = Number(target.dataset.edit);
     if (!doc.ranges[id]) return;
@@ -131,7 +485,12 @@ import { htmlPage, textHit } from "./page.mjs";
     input.setAttribute("aria-label", "Edit original source");
     input.value = doc.source.slice(a, b);
     draft.className = "draft";
-    current = { id, input, draft };
+    current = {
+      id,
+      input,
+      draft,
+      activeHeadingId: /^H[1-6]$/.test(target.tagName) ? target.id || null : null,
+    };
     const inline =
       target.classList.contains("formula") &&
       !target.querySelector(".katex-display") &&
@@ -163,39 +522,134 @@ import { htmlPage, textHit } from "./page.mjs";
       update();
       post("input", { id, value: input.value, seq: ++seq });
     };
+    input.addEventListener("keydown", (e) => {
+      if (e.isComposing) return;
+      if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        commit(false);
+        return;
+      }
+      if (e.key === "Tab" && !inline) {
+        e.preventDefault();
+        indentSelection(input, e.shiftKey);
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && !inline && !e.altKey) {
+        const k = e.key.toLowerCase();
+        if (k === "b") {
+          e.preventDefault();
+          wrapSelection(input, "**", "**");
+        } else if (k === "i") {
+          e.preventDefault();
+          wrapSelection(input, "*", "*");
+        } else if (k === "e") {
+          e.preventDefault();
+          wrapSelection(input, "`", "`");
+        }
+      }
+    });
     update();
     input.focus({ preventScroll: true });
   }
-  main.addEventListener("click", (e) => {
+  document.addEventListener("change", (e) => {
     if (!doc || doc.isHtml || current?.conflict) return;
-    const link = e.target.closest("[data-link]");
-    if (link) {
-      e.preventDefault();
-      if (!current) post("link", { id: Number(link.dataset.link) });
+    const cb = e.target.closest?.(".task-checkbox");
+    if (!cb || cb.disabled || doc.mode !== "edit") return;
+    if (current || pending || checkTicket) {
+      cb.checked = !cb.checked;
       return;
     }
-    if (
-      doc.mode !== "edit" ||
-      current?.input === e.target ||
-      current?.draft.contains(e.target)
-    )
+    const id = Number(cb.dataset.check);
+    if (!Number.isSafeInteger(id)) return;
+    cb.disabled = true;
+    checkTicket = crypto.randomUUID();
+    post("toggleCheck", { id, checked: cb.checked, checkTicket });
+  });
+  document.addEventListener("click", (e) => {
+    if (!doc || current?.conflict) return;
+    if (tools?.contains(e.target) || toc?.contains(e.target)) return;
+    if (toc && !toc.hidden && (window.innerWidth || 1280) < 1120) {
+      setTocOpen(false);
+    }
+    if (doc.isHtml) return;
+    if (current?.input === e.target || current?.draft?.contains(e.target))
       return;
-    const el = e.target.closest("[data-edit]");
+
+    const copyBtn = e.target.closest?.(".copy-code");
+    if (copyBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      const code =
+        copyBtn.closest(".code-wrap")?.querySelector("code")?.textContent ?? "";
+      navigator.clipboard?.writeText(code).catch(() => {});
+      const prev = copyBtn.textContent;
+      copyBtn.textContent = "Copied";
+      setTimeout(() => {
+        if (copyBtn.isConnected) copyBtn.textContent = prev;
+      }, 1200);
+      return;
+    }
+
+    const cb = e.target.closest?.(".task-checkbox");
+    if (cb) {
+      e.stopPropagation();
+      return;
+    }
+
+    // Native <details><summary> toggling on ordinary click.
+    if (e.target.closest?.("summary") && !e.altKey) {
+      return;
+    }
+
+    // Do not trigger link navigation or click-to-edit while selecting text.
+    const sel = window.getSelection?.();
+    if (sel && !sel.isCollapsed) return;
+
+    const link = e.target.closest?.(
+      "[data-anchor], [data-link], [data-link-blocked]",
+    );
+    if (link && !(e.altKey && doc.mode === "edit")) {
+      e.preventDefault();
+      // Stop bubbling so VS Code's webview host handleInnerClick never resets
+      // scroll to (0, 0) for <a href="#"> links.
+      e.stopPropagation();
+      if (link.dataset.anchor !== undefined) {
+        scrollToMdAnchor(link.dataset.anchor);
+      } else if (link.dataset.link !== undefined && !current) {
+        post("link", { id: Number(link.dataset.link) });
+      }
+      return;
+    }
+
+    const el = e.target.closest?.("[data-edit]");
     if (current) {
-      if (el)
+      if (doc.mode === "edit" && el)
         queued = {
           offset: doc.ranges[Number(el.dataset.edit)][0],
           formula: el.classList.contains("formula"),
         };
       commit();
-    } else if (el) start(el);
+    } else if (doc.mode === "edit" && el && !checkTicket) {
+      start(el);
+    }
   });
   document.addEventListener("keydown", (e) => {
-    if (!current || e.isComposing) return;
+    if (e.isComposing) return;
     const save = (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s";
-    if (e.key === "Escape" || save) {
+    if (save) {
       e.preventDefault();
-      commit(save);
+      if (current) commit(true);
+      else post("save");
+      return;
+    }
+    if (e.key === "Escape") {
+      if (current) {
+        e.preventDefault();
+        commit(false);
+      } else if (toc && !toc.hidden) {
+        e.preventDefault();
+        setTocOpen(false);
+      }
     }
   });
   window.addEventListener("message", (e) => {
@@ -209,12 +663,28 @@ import { htmlPage, textHit } from "./page.mjs";
       acknowledge(m.accepted);
       return;
     }
+    if (m.type === "checkDone") {
+      if (m.checkAck && m.checkAck === checkTicket) {
+        checkTicket = null;
+        if (doc?.mode === "edit") {
+          for (const cb of main.querySelectorAll(".task-checkbox"))
+            cb.disabled = false;
+        }
+      }
+      return;
+    }
+    if (m.type === "scroll") {
+      if (doc?.isHtml) page.scrollToAnchor(m.anchor);
+      else scrollToMdAnchor(m.anchor);
+      return;
+    }
     if (m.type === "draft") {
       if (current && !pending && m.seq === seq) {
         if (doc.isHtml) page.show({ ...m, mode: "edit" });
         else {
           loadMath(m.output);
           current.draft.innerHTML = m.output;
+          renderMermaid(current.draft);
         }
       }
       return;
@@ -233,7 +703,8 @@ import { htmlPage, textHit } from "./page.mjs";
     if (m.ack && current?.conflict) acknowledge(state.draft?.ticket);
     acknowledge(m.accepted);
     if (current && !m.ack) return conflict();
-    const restoreY = restoring && state.y;
+    const savedY = restoring ? state.y : doc && !doc.isHtml ? window.scrollY : 0;
+    const shouldRestoreY = !m.isHtml && m.anchor === undefined && savedY > 0;
     restoring = false;
     if (m.isHtml) page.close(m, current?.conflict);
     if (nextMode && m.ack) {
@@ -247,38 +718,169 @@ import { htmlPage, textHit } from "./page.mjs";
       queued.offset += m.source.length - doc.source.length;
     current = null;
     pending = false;
+    if (m.checkAck && m.checkAck === checkTicket) checkTicket = null;
     doc = m;
+    outlineBtn = null;
     tools.replaceChildren();
+    document.body.classList.toggle("mode-edit", !m.isHtml && m.mode === "edit");
+
     if (m.isHtml) {
-      button(m.mode === "edit" ? "Preview" : "✎ Edit", () => {
-        if (current) {
-          nextMode = "preview";
-          commit();
-        } else post("mode", { mode: m.mode === "edit" ? "preview" : "edit" });
-      });
-      if (m.allowed && m.mode !== "edit")
-        button(m.mode === "run" ? "Stop scripts" : "Run inline scripts", () =>
-          post("mode", { mode: m.mode === "run" ? "preview" : "run" }),
+      if (toc) toc.hidden = true;
+      document.body.classList.remove("toc-open");
+      // Preserve direct child button #1 and #2 ordering for host probe.
+      button(
+        m.mode === "edit" ? "Preview" : "✎ Edit",
+        () => {
+          if (current) {
+            nextMode = "preview";
+            commit();
+          } else post("mode", { mode: m.mode === "edit" ? "preview" : "edit" });
+        },
+        tools,
+        "btn-mode",
+      );
+      if (m.allowed && m.mode !== "edit") {
+        button(
+          m.mode === "run" ? "Stop scripts" : "Run inline scripts",
+          () => post("mode", { mode: m.mode === "run" ? "preview" : "run" }),
+          tools,
+          "btn-ghost",
         );
-    }
-    if (m.isHtml) {
+      }
+      const right = document.createElement("div");
+      right.className = "tools-right";
+      let htmlOutlineBtn = null;
+      if (m.mode !== "run") {
+        htmlOutlineBtn = button(
+          "Outline",
+          () => setTocOpen(toc?.hidden),
+          right,
+          "btn-ghost btn-outline",
+        );
+        htmlOutlineBtn.hidden = true;
+        outlineBtn = htmlOutlineBtn;
+        button(
+          "A-",
+          () => {
+            state.htmlScale = page.setScale((state.htmlScale ?? 1) - 0.1);
+            persist();
+          },
+          right,
+          "btn-ghost btn-size",
+        );
+        button(
+          "A+",
+          () => {
+            state.htmlScale = page.setScale((state.htmlScale ?? 1) + 0.1);
+            persist();
+          },
+          right,
+          "btn-ghost btn-size",
+        );
+        tools.append(right);
+      }
       page.show(m, () => {
+        if (m.mode !== "run" && htmlOutlineBtn) {
+          const items = page.headings();
+          if (items.length) {
+            renderToc(items, (h) => {
+              if (h.id) page.scrollToAnchor(h.id);
+              else page.scrollToHeading(h.index);
+            });
+            htmlOutlineBtn.hidden = false;
+            if (state.tocOpen) {
+              toc.hidden = false;
+              htmlOutlineBtn.classList.add("is-active");
+            }
+          } else if (toc) {
+            toc.hidden = true;
+            toc.replaceChildren();
+          }
+        }
         resumeHtml();
         if (__TEST__) report(m);
       });
       return;
     }
-    if (m.mode === "edit") {
-      loadMath(m.output);
-      main.innerHTML = m.output;
-      if (queued != null) {
-        const el = [...main.querySelectorAll("[data-edit]")].find(
-          (node) =>
-            m.ranges[Number(node.dataset.edit)][0] === queued.offset &&
-            node.classList.contains("formula") === queued.formula,
-        );
-        if (el) start(el);
+
+    button(
+      m.mode === "edit" ? "Preview" : "✎ Edit",
+      () => {
+        if (current) {
+          nextMode = m.mode === "edit" ? "preview" : "edit";
+          commit();
+        } else post("mode", { mode: m.mode === "edit" ? "preview" : "edit" });
+      },
+      tools,
+      "btn-mode",
+    );
+    if (m.headings?.length) {
+      renderToc(m.headings, (h) => scrollToMdAnchor(h.id));
+      outlineBtn = button(
+        "Outline",
+        () => setTocOpen(toc?.hidden),
+        tools,
+        "btn-ghost btn-outline",
+      );
+      if (state.tocOpen) {
+        toc.hidden = false;
+        outlineBtn.classList.add("is-active");
+        document.body.classList.add("toc-open");
+      } else {
+        toc.hidden = true;
+        document.body.classList.remove("toc-open");
       }
+    } else if (toc) {
+      toc.hidden = true;
+      toc.replaceChildren();
+      document.body.classList.remove("toc-open");
+    }
+    const right = document.createElement("div");
+    right.className = "tools-right";
+    button(
+      "A-",
+      () => {
+        state.fontSize = applyMdFontSize((state.fontSize ?? 15) - 1);
+        persist();
+      },
+      right,
+      "btn-ghost btn-size",
+    );
+    button(
+      "A+",
+      () => {
+        state.fontSize = applyMdFontSize((state.fontSize ?? 15) + 1);
+        persist();
+      },
+      right,
+      "btn-ghost btn-size",
+    );
+    tools.append(right);
+
+    loadMath(m.output);
+    main.innerHTML = m.output;
+    if (m.mode !== "edit" || checkTicket) {
+      for (const cb of main.querySelectorAll(".task-checkbox"))
+        cb.disabled = true;
+    }
+    const mermaidPromise = renderMermaid(main);
+    if (m.anchor !== undefined) {
+      scrollToMdAnchor(m.anchor);
+    } else if (shouldRestoreY) {
+      userScrolled = false;
+      scrollToY(savedY);
+      Promise.all([mathStyle, mermaidPromise]).then(() => {
+        if (!userScrolled) scrollToY(savedY);
+      });
+    }
+    if (!toc?.hidden) updateScrollSpy();
+    if (m.mode === "edit" && queued != null) {
+      const el = [...main.querySelectorAll("[data-edit]")].find(
+        (node) =>
+          m.ranges[Number(node.dataset.edit)][0] === queued.offset &&
+          node.classList.contains("formula") === queued.formula,
+      );
+      if (el) start(el);
     }
     queued = null;
     if (__TEST__) report(m);

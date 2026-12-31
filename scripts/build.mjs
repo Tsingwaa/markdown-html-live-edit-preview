@@ -40,12 +40,14 @@ for (const file of ["fonts", "katex.min.css"])
   cpSync("node_modules/katex/dist/" + file, dist + "/" + file, {
     recursive: true,
   });
+cpSync("node_modules/mermaid/dist/mermaid.min.js", dist + "/mermaid.min.js");
 cpSync("src/editor.css", dist + "/editor.css");
 const packages = new Set(
   Object.keys(result.metafile.inputs)
     .filter((p) => p.includes("node_modules/"))
     .map((p) => p.replace(/(.*node_modules\/(?:@[^/]+\/)?[^/]+).*/, "$1")),
 );
+packages.add("node_modules/mermaid");
 let notices = "";
 for (const dir of [...packages].sort()) {
   const { name, version } = JSON.parse(readFileSync(dir + "/package.json"));

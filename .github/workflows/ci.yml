@@ -2,6 +2,9 @@ name: Extension CI
 on: [push, pull_request]
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -16,10 +19,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npm run package
+      - run: xvfb-run -a npm run test:host
+      - run: |
+          npm exec -- vsce package --no-dependencies --out mdhtmleditor.vsix
+          sha256sum mdhtmleditor.vsix > SHA256SUMS
       - uses: actions/upload-artifact@v6
         with:
           name: mdhtmleditor-vsix
-          path: mdhtmleditor.vsix
+          path: |
+            mdhtmleditor.vsix
+            SHA256SUMS
           if-no-files-found: error
-      - run: xvfb-run -a npm run test:host

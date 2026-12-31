@@ -77,3 +77,136 @@ test("production bundles omit the Webview test harness", () => {
       /measurePreview|probe\.js|Preview receipt|__TEST__/,
     );
 });
+
+test("static SVG diagrams preserve geometry, arrow references and editable labels", () => {
+  const svg = `<svg viewBox="0 0 120 60" aria-labelledby="heading">
+    <title id="heading">Model</title>
+    <defs><marker id="arrow" markerWidth="6" refX="4" orient="auto">
+      <path d="M0 0L4 2L0 4z" fill="#475569"/></marker></defs>
+    <g transform="translate(2 1)"><rect width="48" height="30" rx="2"/>
+    <path d="M48 15H100" marker-end="url(#arrow)" stroke="#333"/>
+    <text x="10" y="20">A &amp; B</text></g></svg>`;
+  const source = "<figure>" + svg + "<figcaption>Result</figcaption></figure>";
+  const { document, ranges, texts, output } = inspect(source);
+  assert.equal(output, inspect(source, "preview").output);
+  const root = document.querySelector("svg");
+  assert.equal(root?.getAttribute("viewBox"), "0 0 120 60");
+  assert.equal(root.querySelector("marker").getAttribute("refX"), "4");
+  assert.equal(
+    root.querySelector("g path").getAttribute("marker-end"),
+    "url(#arrow)",
+  );
+  assert.equal(root.querySelector("rect").getAttribute("rx"), "2");
+  const label = root.querySelector("text");
+  assert.equal(
+    source.slice(...ranges[textHit(label, label.firstChild, texts)]),
+    "A &amp; B",
+  );
+  assert.equal(source.slice(...ranges[root.dataset.mdhtmlId]), svg);
+});
+
+test("SVG excludes active elements, external references and forged edit IDs in every mode", () => {
+  const source = `<svg onload="bad()"><script>bad()</script>
+    <foreignObject><div><script>bad()</script></div></foreignObject>
+    <animate attributeName="href"/><set attributeName="href"/>
+    <image href="https://example.invalid/a.png"/><use xlink:href="bad"/>
+    <g data-mdhtml-id="999" onclick="bad()">
+      <path fill="url(https://example.invalid/a)" stroke="url(//example.invalid/a)"
+        style="fill:url(//example.invalid)" marker-end="url(javascript:bad)"/>
+      <text xlink:href="bad" href="bad">ok</text>
+    </g></svg>`;
+  for (const mode of ["preview", "edit", "run"]) {
+    const { document } = inspect(source, mode);
+    const svg = document.querySelector("svg");
+    assert.equal(svg?.textContent.trim(), "ok");
+    assert.doesNotMatch(
+      svg.outerHTML,
+      /bad|https:|invalid|999|href|animate|<set|<use|<image|foreignObject|<script|onclick|onload/i,
+    );
+  }
+});
+
+test("HTML accepts embedded bitmap data but rejects active data and remote paths", () => {
+  const bitmap = "data:image/png;base64,iVBORw0KGgo=";
+  const { document } = inspect(`<img src="${bitmap}">
+    <img src="data:image/svg+xml;base64,PHN2Zy8+"><img src="data:text/html,abc">
+    <img src="https://example.invalid/a.png"><img src="../secret.png">`);
+  assert.deepEqual(
+    [...document.querySelectorAll("img[src]")].map((n) =>
+      n.getAttribute("src"),
+    ),
+    [bitmap],
+  );
+  assert.match(document.querySelector("meta").content, /img-src data:;/);
+});
+
+test("local stylesheet links are inlined safely and remote links stay dropped", () => {
+  const source =
+    '<html><head><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="https://example.invalid/r.css"></head><body><p>ok</p></body></html>';
+  const styles = [];
+  const output = html(
+    source,
+    () => 0,
+    () => undefined,
+    () => 0,
+    "preview",
+    "n",
+    null,
+    (href) => {
+      styles.push(href);
+      return href === "theme.css" ? "p { color: navy; }" : undefined;
+    },
+  );
+  const doc = new JSDOM(output).window.document;
+  assert.deepEqual(styles, ["theme.css", "https://example.invalid/r.css"]);
+  assert.equal(doc.querySelectorAll("link[rel=stylesheet]").length, 0);
+  assert.equal(doc.querySelector("style")?.textContent, "p { color: navy; }");
+});
+
+test("expanded static SVG supports filters and patterns while blocking active tags", () => {
+  const svg = `<svg viewBox="0 0 100 40">
+    <defs>
+      <filter id="sh" filterUnits="userSpaceOnUse"><feDropShadow stdDeviation="2" flood-color="#000" flood-opacity="0.2"/></filter>
+      <pattern id="pat" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="4" height="4" fill="#ccc"/></pattern>
+    </defs>
+    <rect width="80" height="30" fill="url(#pat)" filter="url(#sh)"/>
+    <rect width="10" height="10" filter="url(https://example.invalid/f)"/>
+    <use href="#sh"/><image href="https://example.invalid/x.png"/>
+  </svg>`;
+  const { document, output } = inspect(svg);
+  const root = document.querySelector("svg");
+  assert.match(output, /<feDropShadow\b/);
+  assert.ok(root.querySelector("feDropShadow, fedropshadow"));
+  assert.ok(root.querySelector("pattern"));
+  assert.equal(root.querySelectorAll("rect")[1].getAttribute("filter"), "url(#sh)");
+  assert.equal(root.querySelectorAll("rect")[2].getAttribute("filter"), null);
+  assert.equal(root.querySelector("use, image"), null);
+});
+
+test("local stylesheet containing </style> is rejected to prevent breakout", () => {
+  const source =
+    '<html><head><link rel="stylesheet" href="evil.css"></head><body><p>ok</p></body></html>';
+  const output = html(
+    source,
+    () => 0,
+    () => undefined,
+    () => 0,
+    "preview",
+    "n",
+    null,
+    () => "p{color:red}</style><img src=x>",
+  );
+  const doc = new JSDOM(output).window.document;
+  assert.equal(doc.querySelector("style"), null);
+  assert.equal(doc.querySelector("img"), null);
+});
+
+test("SVG strips internal editor data attributes", () => {
+  const svg =
+    '<svg viewBox="0 0 20 20"><rect width="10" height="10" data-edit="1" data-link="2" data-anchor="x" data-check="3" data-safe="ok"/></svg>';
+  const { document } = inspect(svg);
+  const rect = document.querySelector("rect");
+  for (const attr of ["data-edit", "data-link", "data-anchor", "data-check"])
+    assert.equal(rect.getAttribute(attr), null);
+  assert.equal(rect.getAttribute("data-safe"), "ok");
+});
