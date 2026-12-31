@@ -80,3 +80,9 @@ test("忽略被禁用的本地样式表，保留媒体条件", () => {
   assert.doesNotMatch(page, /off.css/);
   assert.match(page, /<style media="print">.*p.css/);
 });
+
+test("静态页面支持旧式命名锚点定位", () => {
+  const page = render('<a name="A B"></a><a href="#A%20B">go</a>');
+  assert.match(page, /name="A B"/);
+  assert.match(page, /data-mdhtml-anchor="A%20B"/);
+});

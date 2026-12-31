@@ -180,6 +180,8 @@ export function html(
       }
       if (!run && ["textarea", "input"].includes(tag))
         keep.push(attr("readonly", ""));
+      if (tag === "a" && get("name") && !run)
+        keep.push(attr("name", get("name")));
       if (tag === "a" && get("href")) {
         const href = get("href");
         if (!run) {
