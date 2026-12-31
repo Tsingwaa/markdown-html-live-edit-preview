@@ -9,12 +9,22 @@ function inlineFormat(input, mark) {
   const { value, selectionStart: start, selectionEnd: end } = input;
   const selected = value.slice(start, end);
   if (
-    mark === "**" &&
-    selected.length >= 4 &&
+    mark !== "`" &&
+    selected.length > 2 * mark.length &&
     selected.startsWith(mark) &&
     selected.endsWith(mark)
   ) {
-    write(input, start, end, selected.slice(2, -2), start, end - 4);
+    const body = selected.slice(mark.length, -mark.length);
+    // Ambiguous or independent delimiter runs must keep their original source.
+    if (
+      body.includes(mark) ||
+      body.startsWith(mark[0]) ||
+      body.endsWith(mark[0]) ||
+      /^\s|\s$/.test(body) ||
+      /\\*$/.exec(body)[0].length % 2 !== 0
+    )
+      return;
+    write(input, start, end, body, start, end - 2 * mark.length);
     return;
   }
   const italicBoundary =
@@ -43,6 +53,7 @@ function inlineFormat(input, mark) {
     left.endsWith(mark + pad) &&
     right.startsWith(pad + mark)
   ) {
+    if (!codeBoundary && selected.includes(mark)) return;
     write(
       input,
       start - offset,
@@ -127,6 +138,45 @@ function insideCodeFence(source) {
   return Boolean(fence);
 }
 
+// A list item's content indentation is relative to its marker and padding.
+// Four additional columns of indentation start literal code inside that item.
+function inCodeLine(value, from) {
+  const previous = value.slice(0, from);
+  if (insideCodeFence(previous)) return true;
+  const stripQuote = (line) => line.replace(/^(?: {0,3}>[ \t]?)+/, "");
+  const indentColumns = (leading) => {
+    let columns = 0;
+    for (const char of leading)
+      columns += char === "\t" ? 4 - (columns % 4) : 1;
+    return columns;
+  };
+  const indent = indentColumns(
+    /^[ \t]*/.exec(stripQuote(value.slice(from)))[0],
+  );
+  if (indent < 4) return false;
+
+  const parents = [];
+  for (const source of previous.split("\n")) {
+    const line = stripQuote(source);
+    if (!line.trim()) continue;
+    const leading = /^[ \t]*/.exec(line)[0];
+    const depth = indentColumns(leading);
+    while (parents.length && depth < parents.at(-1)) parents.pop();
+    const base = parents.at(-1) ?? 0;
+    if (depth >= base + 4) continue;
+    const marker = /^(?:[-+*]|\d{1,9}[.)])([ \t]+)/.exec(
+      line.slice(leading.length),
+    );
+    if (marker) {
+      const width = indentColumns(leading + marker[0]);
+      const endMarker = depth + marker[0].length - marker[1].length;
+      parents.push(width - endMarker > 4 ? endMarker + 1 : width);
+    }
+  }
+  while (parents.length && indent < parents.at(-1)) parents.pop();
+  return indent >= (parents.at(-1) ?? 0) + 4;
+}
+
 function continueLine(input) {
   const { value, selectionStart: caret, selectionEnd: end } = input;
   if (caret !== end) return false;
@@ -136,7 +186,7 @@ function continueLine(input) {
   const item = /^([ \t]*)([-+*]|\d{1,9}[.)])([ \t]+)(.*)$/.exec(
     prefix.slice(quote.length),
   );
-  if ((!item && !quote) || insideCodeFence(value.slice(0, from))) return false;
+  if ((!item && !quote) || inCodeLine(value, from)) return false;
   if (!item) {
     const body = prefix.slice(quote.length);
     if (!body.trim() && (caret === value.length || value[caret] === "\n")) {
@@ -287,7 +337,7 @@ export function editShortcut(input, event) {
   if (!mod && event.shiftKey && key === "enter") {
     const { value, selectionStart: start, selectionEnd: end } = input;
     const from = value.slice(0, start).lastIndexOf("\n") + 1;
-    if (insideCodeFence(value.slice(0, from))) return false;
+    if (inCodeLine(value, from)) return false;
     const spaces = / *$/.exec(value.slice(from, start))[0].length;
     write(input, start - spaces, end, "  \n", start - spaces + 3);
     return true;
@@ -305,10 +355,12 @@ export function pasteLink(input, event) {
     event.isComposing
   )
     return false;
+  if (value.slice(start, end).includes("\n")) return false;
   const url = event.clipboardData?.getData("text/plain")?.trim();
   if (!url || !/^https?:\/\/[^\s<>]+$/i.test(url)) return false;
   try {
-    new URL(url);
+    const parsed = new URL(url);
+    if (parsed.username || parsed.password) return false;
   } catch {
     return false;
   }

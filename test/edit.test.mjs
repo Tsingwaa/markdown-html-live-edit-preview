@@ -204,3 +204,69 @@ test("conflict or disabled textarea stays untouched", () => {
     input[prop] = false;
   }
 });
+
+test("only remove a single pair of selected emphasis delimiters", () => {
+  for (const [mark, key, opts] of [
+    ["**", "b", {}],
+    ["*", "i", {}],
+    ["~~", "x", { shiftKey: true }],
+  ]) {
+    const word = mark + "word" + mark;
+    assert.equal(run(word, 0, word.length, key, opts).value, "word");
+    const mixed = word + " and " + word;
+    const result = run(mixed, 0, mixed.length, key, opts);
+    assert.equal(result.value, mixed);
+    assert.equal(result.changes, 0);
+    assert.equal(
+      run(mixed, mark.length, mixed.length - mark.length, key, opts).value,
+      mixed,
+    );
+  }
+});
+
+test("indented code stays literal including inside a list", () => {
+  for (const [source, caret, shift] of [
+    ["    code", 4, true],
+    ["    - literal", 13, false],
+    ["\t+ literal", 10, false],
+    ["- item\n\n      - literal", 23, false],
+    [">     - literal", 15, false],
+  ]) {
+    const result = run(source, caret, caret, "Enter", {
+      ctrlKey: false,
+      shiftKey: shift,
+    });
+    assert.equal(result.handled, false);
+    assert.equal(result.value, source);
+  }
+  for (const value of [
+    "- parent\n    - child",
+    "10. parent\n    - child",
+    "- a\n  - b\n      - child",
+  ]) {
+    const r = run(value, value.length, value.length, "Enter", {
+      ctrlKey: false,
+    });
+    assert.equal(
+      r.value,
+      value + "\n" + value.split("\n").at(-1).replace("child", ""),
+    );
+  }
+});
+
+test("multiline labels and credentialed URLs use ordinary paste", () => {
+  for (const [source, url] of [
+    ["a\nb", "https://example.org"],
+    ["a\n\nb", "https://example.org"],
+    ["label", "https://example-user:example-value@example.org/docs"],
+  ]) {
+    const input = window.document.createElement("textarea");
+    input.value = source;
+    input.select();
+    assert.equal(
+      pasteLink(input, { clipboardData: { getData: () => url } }),
+      false,
+    );
+    assert.equal(input.value, source);
+  }
+});
