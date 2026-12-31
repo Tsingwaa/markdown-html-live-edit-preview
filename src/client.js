@@ -396,6 +396,16 @@ import { htmlPage, textHit } from "./page.mjs";
         }
       }
     });
+    list.addEventListener("keydown", (event) => {
+      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+      const visible = [...list.querySelectorAll("li:not([hidden]) .toc-link")];
+      const index = visible.indexOf(document.activeElement);
+      if (index < 0) return;
+      const next = event.key === "Home" ? 0 : event.key === "End" ? visible.length - 1 :
+        Math.max(0, Math.min(visible.length - 1, index + (event.key === "ArrowDown" ? 1 : -1)));
+      event.preventDefault();
+      visible[next]?.focus();
+    });
     toc.append(header, search, list, empty);
     filter();
     if (searchFocused) search.focus({ preventScroll: true });

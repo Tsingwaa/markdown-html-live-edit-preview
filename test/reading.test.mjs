@@ -54,3 +54,10 @@ test('copy feedback reflects clipboard success and failure',async()=>{
  w.navigator.clipboard.writeText=async()=>{throw Error('denied')}; button.click(); await new Promise(r=>setTimeout(r,0));
  assert.equal(button.textContent,'Copy failed'); assert.equal(button.getAttribute('aria-live'),'polite'); close();
 });
+
+test('arrow keys navigate only visible outline headings',()=>{
+ const {w,d,send,close}=setup(); send(); d.querySelector('.btn-outline').click();
+ const links=d.querySelectorAll('.toc-link'); links[0].focus();
+ links[0].dispatchEvent(new w.KeyboardEvent('keydown',{key:'End',bubbles:true})); assert.equal(d.activeElement,links[1]);
+ links[1].dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowUp',bubbles:true})); assert.equal(d.activeElement,links[0]); close();
+});
