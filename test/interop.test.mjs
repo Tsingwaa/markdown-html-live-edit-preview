@@ -120,3 +120,10 @@ test("SVG 文字支持基线定位和按路径长度调整字距", () => {
   const page = render('<svg><text textLength="20" lengthAdjust="spacing" baseline-shift="sub" rotate="10">图</text></svg>');
   for (const attr of ["textLength", "lengthAdjust", "baseline-shift", "rotate"]) assert.ok(page.includes(attr));
 });
+
+test("SVG 支持静态颜色矩阵和透明度合成", () => {
+  const page = render('<svg><filter id="f"><feColorMatrix type="saturate" values="0.5"/><feComposite operator="in" in="a" in2="b" href="bad"/></filter></svg>');
+  assert.match(page, /feColorMatrix type="saturate" values="0.5"/);
+  assert.match(page, /feComposite operator="in"/);
+  assert.doesNotMatch(page, /href|bad/);
+});
