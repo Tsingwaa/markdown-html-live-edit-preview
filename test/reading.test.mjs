@@ -84,3 +84,9 @@ test('refresh retains focus on the same outline heading',()=>{
  d.querySelectorAll('.toc-link')[1].focus(); send();
  assert.equal(d.activeElement.dataset.tocId,'two'); close();
 });
+
+test('refresh preserves the selection in the outline filter',()=>{
+ const {d,send,close}=setup(); send(); d.querySelector('.btn-outline').click();
+ const search=d.querySelector('.toc-search'); search.value='one'; search.focus(); search.setSelectionRange(1,2); send();
+ assert.equal(d.activeElement.selectionStart,1); assert.equal(d.activeElement.selectionEnd,2); close();
+});
