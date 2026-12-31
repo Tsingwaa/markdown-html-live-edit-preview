@@ -557,6 +557,8 @@ import { htmlPage, textHit } from "./page.mjs";
     checkTicket = crypto.randomUUID();
     post("toggleCheck", { id, checked: cb.checked, checkTicket });
   });
+  const copyTimers = new WeakMap();
+  const copySequence = new WeakMap();
   document.addEventListener("click", (e) => {
     if (!doc || current?.conflict) return;
     if (tools?.contains(e.target) || toc?.contains(e.target)) return;
@@ -573,12 +575,22 @@ import { htmlPage, textHit } from "./page.mjs";
       e.stopPropagation();
       const code =
         copyBtn.closest(".code-wrap")?.querySelector("code")?.textContent ?? "";
-      navigator.clipboard?.writeText(code).catch(() => {});
-      const prev = copyBtn.textContent;
-      copyBtn.textContent = "Copied";
-      setTimeout(() => {
-        if (copyBtn.isConnected) copyBtn.textContent = prev;
-      }, 1200);
+      const original = copyBtn.dataset.copyLabel ?? copyBtn.textContent;
+      copyBtn.dataset.copyLabel = original;
+      const sequence = (copySequence.get(copyBtn) ?? 0) + 1;
+      copySequence.set(copyBtn, sequence);
+      clearTimeout(copyTimers.get(copyBtn));
+      copyBtn.setAttribute("aria-live", "polite");
+      Promise.resolve().then(() => {
+        if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+        return navigator.clipboard.writeText(code);
+      }).then(() => "Copied", () => "Copy failed").then((label) => {
+        if (!copyBtn.isConnected || copySequence.get(copyBtn) !== sequence) return;
+        copyBtn.textContent = label;
+        copyTimers.set(copyBtn, setTimeout(() => {
+          if (copyBtn.isConnected) copyBtn.textContent = original;
+        }, 1200));
+      });
       return;
     }
 

@@ -44,3 +44,13 @@ test('outline search supports clearing and moving to the first match',()=>{
  search.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
  assert.equal(search.value,''); assert.equal(d.querySelector('#toc').hidden,false); close();
 });
+
+test('copy feedback reflects clipboard success and failure',async()=>{
+ const {w,d,send,close}=setup(); let value;
+ Object.defineProperty(w.navigator,'clipboard',{value:{writeText:async text=>{value=text;}}});
+ send({output:'<div class="code-wrap"><pre><code>hello</code></pre><button class="copy-code">Copy</button></div>'});
+ const button=d.querySelector('.copy-code'); button.click(); await new Promise(r=>setTimeout(r,0));
+ assert.equal(value,'hello'); assert.equal(button.textContent,'Copied');
+ w.navigator.clipboard.writeText=async()=>{throw Error('denied')}; button.click(); await new Promise(r=>setTimeout(r,0));
+ assert.equal(button.textContent,'Copy failed'); assert.equal(button.getAttribute('aria-live'),'polite'); close();
+});
