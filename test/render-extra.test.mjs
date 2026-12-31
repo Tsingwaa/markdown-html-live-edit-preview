@@ -165,3 +165,15 @@ test("footnotes expose their number and distinguish repeated backlinks", () => {
   assert.match(output, /data-anchor="fnref1".*aria-label="Back to reference 1 for footnote 1"/);
   assert.match(output, /data-anchor="fnref1:1".*aria-label="Back to reference 2 for footnote 1"/);
 });
+
+test("dollar-delimited text in Markdown link and image destinations remains literal", () => {
+  const source =
+    '[link][id] ![image](a$x$.png "Image $y$")\n\n[id]: a$x$.md "Link $z$"';
+  const { output, links, images, parts } = preview(source);
+  assert.deepEqual(links, ["a$x$.md"]);
+  assert.deepEqual(images, ["a$x$.png"]);
+  assert.match(output, /title="Link \$z\$"/);
+  assert.match(output, /title="Image \$y\$"/);
+  assert.deepEqual(parts, [source.split("\n\n")[0]]);
+  assert.doesNotMatch(output, /class="formula"|MATH[a-f0-9]+Z/);
+});

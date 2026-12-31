@@ -501,6 +501,8 @@ export function markdown(source, add, image, link, meta = null) {
     return add(start, end);
   };
   const mathTokenRe = new RegExp(prefix + "(\\d+)Z", "g");
+  const literalMath = (text) =>
+    text.replace(mathTokenRe, (_, n) => rawValues[Number(n)] ?? "");
   const expandMathInTextNodes = (html) =>
     html
       .split(/(<[^>]*>)/g)
@@ -806,18 +808,23 @@ export function markdown(source, add, image, link, meta = null) {
       }
 
       for (const c of t.children) {
+        if (c.type === "image" || c.type === "link_open") {
+          const title = c.attrGet("title");
+          if (title !== null) c.attrSet("title", literalMath(title));
+        }
         if (c.type === "image") {
-          const resolved = image ? image(c.attrGet("src")) : undefined;
+          const src = md.normalizeLink(literalMath(c.attrGet("src")));
+          const resolved = image && md.validateLink(src) ? image(src) : undefined;
           c.attrSet("src", resolved || "");
         }
         if (c.type === "link_open") {
-          const href = c.attrGet("href") || "";
+          const href = md.normalizeLink(literalMath(c.attrGet("href") || ""));
           c.attrSet("href", "#");
           if (href.startsWith("#")) {
             c.attrSet("data-anchor", safeDecode(href.slice(1)));
             if (!c.attrGet("title")) c.attrSet("title", href);
           } else {
-            const linkId = link ? link(href) : undefined;
+            const linkId = link && md.validateLink(href) ? link(href) : undefined;
             if (linkId !== undefined) {
               c.attrSet("data-link", String(linkId));
               if (!c.attrGet("title")) c.attrSet("title", href);
