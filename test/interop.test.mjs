@@ -110,3 +110,8 @@ test("静态预览保留时间和修订记录的日期信息", () => {
   assert.match(render('<time datetime="2026-03-08">今天</time>'), /datetime="2026-03-08"/);
   assert.doesNotMatch(render('<del cite="http://example.com" datetime="2026">x</del>'), /cite=/);
 });
+
+test("保留 SVG 路径长度和非零填充裁剪规则", () => {
+  const page = render('<svg><path stroke-dashoffset="4" pathLength="100" clip-rule="evenodd" d="M0 0H10"/></svg>');
+  for (const attr of ["pathlength", "clip-rule"]) assert.ok(page.toLowerCase().includes(attr));
+});
