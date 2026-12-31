@@ -69,3 +69,8 @@ test("拒绝在 UTF-16 字符中间截断的编辑请求", () => {
   assert.equal(edit(1,2), undefined);
   assert.equal(edit(1,3).text, "x");
 });
+
+test("内联样式表识别多值 rel 和大小写", () => {
+  assert.match(render('<link rel="STYLESHEET  custom" href="s.css">', () => "p{color:red}"), /p\{color:red\}/);
+  assert.doesNotMatch(render('<link rel="alternate stylesheet" href="s.css">', () => "alternate-css"), /alternate-css/);
+});

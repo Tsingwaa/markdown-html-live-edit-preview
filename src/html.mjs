@@ -121,7 +121,8 @@ export function html(
       if (
         tag === "link" &&
         stylesheet &&
-        get("rel")?.trim().toLowerCase() === "stylesheet" &&
+        get("rel")?.toLowerCase().split(/\s+/).includes("stylesheet") &&
+        !get("rel").toLowerCase().split(/\s+/).includes("alternate") &&
         get("href")
       ) {
         const css = stylesheet(get("href"));
