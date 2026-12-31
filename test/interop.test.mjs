@@ -51,3 +51,9 @@ test("无效行列号保留原锚点和文件名，避免误跳第一列", () =>
     assert.equal(parseLineSpec("a", frag).fragment, frag);
   assert.equal(parseLineSpec("a:8:0").path, "a:8:0");
 });
+
+test("支持本地 BMP 和 ICO 图片预览并保持远程图片限制", () => {
+  for (const name of ["photo.BMP", "favicon.ico?rev=2"])
+    assert.equal(resolveLocalImage(name, ctx).kind, "local");
+  assert.equal(resolveLocalImage("https://example.org/x.ico", ctx), undefined);
+});

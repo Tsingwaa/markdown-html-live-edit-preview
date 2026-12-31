@@ -118,7 +118,7 @@ export function isWithin(candidate, root) {
 
 const dataBitmapPattern =
   /^data:image\/(?:png|jpeg|gif|webp|avif);base64,[a-z0-9+/]+=*$/i;
-const imageExtPattern = /\.(?:png|jpe?g|gif|webp|svg|avif)$/i;
+const imageExtPattern = /\.(?:png|jpe?g|gif|webp|svg|avif|bmp|ico)$/i;
 const winDrivePattern = /^[a-zA-Z]:[\\/]/;
 
 function unwrapRawUrl(rawUrl) {
