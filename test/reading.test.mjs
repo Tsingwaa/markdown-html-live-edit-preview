@@ -90,3 +90,10 @@ test('refresh preserves the selection in the outline filter',()=>{
  const search=d.querySelector('.toc-search'); search.value='one'; search.focus(); search.setSelectionRange(1,2); send();
  assert.equal(d.activeElement.selectionStart,1); assert.equal(d.activeElement.selectionEnd,2); close();
 });
+
+test('outline search does not intercept IME composition keys',()=>{
+ const {w,d,send,close}=setup(); send(); d.querySelector('.btn-outline').click();
+ const search=d.querySelector('.toc-search'); search.focus(); search.value='one';
+ search.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true,isComposing:true}));
+ assert.equal(search.value,'one'); assert.equal(d.querySelector('#toc').hidden,false); close();
+});

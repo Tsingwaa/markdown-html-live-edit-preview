@@ -394,6 +394,7 @@ import { htmlPage, textHit } from "./page.mjs";
     }
     search.addEventListener("input", filter);
     search.addEventListener("keydown", (event) => {
+      if (event.isComposing) return;
       if (event.key === "Escape" && search.value) {
         event.preventDefault();
         event.stopPropagation();
