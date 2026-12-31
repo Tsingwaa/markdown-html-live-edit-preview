@@ -140,3 +140,10 @@ test('outline is exposed as a named navigation region',()=>{
  const {d,send,close}=setup(); send(); const toc=d.querySelector('#toc');
  assert.equal(toc.getAttribute('role'),'navigation'); assert.equal(toc.getAttribute('aria-label'),'Document outline'); close();
 });
+
+test('copy feedback updates the existing accessible name',async()=>{
+ const {w,d,send,close}=setup(); Object.defineProperty(w.navigator,'clipboard',{value:{writeText:async()=>{}}});
+ send({output:'<div class="code-wrap"><code>x</code><button class="copy-code" aria-label="Copy code">Copy</button></div>'});
+ const button=d.querySelector('.copy-code'); button.click(); assert.equal(button.getAttribute('aria-label'),'Copying code');
+ await new Promise(r=>setTimeout(r,0)); assert.equal(button.getAttribute('aria-label'),'Code copied'); close();
+});

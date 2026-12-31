@@ -619,12 +619,15 @@ import { htmlPage, textHit } from "./page.mjs";
         copyBtn.closest(".code-wrap")?.querySelector("code")?.textContent ?? "";
       const original = copyBtn.dataset.copyLabel ?? copyBtn.textContent;
       copyBtn.dataset.copyLabel = original;
+      const originalAriaLabel = copyBtn.dataset.copyAriaLabel ?? copyBtn.getAttribute("aria-label") ?? "Copy code";
+      copyBtn.dataset.copyAriaLabel = originalAriaLabel;
       const sequence = (copySequence.get(copyBtn) ?? 0) + 1;
       copySequence.set(copyBtn, sequence);
       clearTimeout(copyTimers.get(copyBtn));
       copyBtn.setAttribute("aria-live", "polite");
       copyBtn.setAttribute("aria-busy", "true");
       copyBtn.textContent = "Copying…";
+      copyBtn.setAttribute("aria-label", "Copying code");
       Promise.resolve().then(() => {
         if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
         return navigator.clipboard.writeText(code);
@@ -632,8 +635,12 @@ import { htmlPage, textHit } from "./page.mjs";
         if (!copyBtn.isConnected || copySequence.get(copyBtn) !== sequence) return;
         copyBtn.removeAttribute("aria-busy");
         copyBtn.textContent = label;
+        copyBtn.setAttribute("aria-label", label === "Copied" ? "Code copied" : "Code copy failed");
         copyTimers.set(copyBtn, setTimeout(() => {
-          if (copyBtn.isConnected) copyBtn.textContent = original;
+          if (copyBtn.isConnected) {
+            copyBtn.textContent = original;
+            copyBtn.setAttribute("aria-label", originalAriaLabel);
+          }
         }, 1200));
       });
       return;
