@@ -92,7 +92,7 @@ export function parseLineSpec(pathPart, fragment = "") {
   // Avoid splitting Windows drive prefix like C:\path or C:/path.
   const prefix = /^[a-zA-Z]:[\\/]/.test(cleanPath) ? cleanPath.slice(0, 2) : "";
   const body = prefix ? cleanPath.slice(2) : cleanPath;
-  const suffixMatch = /:(\d+)(?:(?::(\d+))|(?:-(\d+)))?$/.exec(body);
+  const suffixMatch = /:(\d+)(?::(\d+))?(?:-(\d+)(?::(\d+))?)?$/.exec(body);
   if (suffixMatch) {
     const startLine = toPosInt(suffixMatch[1]);
     if (startLine) {
@@ -100,7 +100,7 @@ export function parseLineSpec(pathPart, fragment = "") {
       if (!line) {
         const startCol = toPosInt(suffixMatch[2]) ?? 1;
         const endLine = toPosInt(suffixMatch[3]) ?? startLine;
-        const endCol = startCol;
+        const endCol = toPosInt(suffixMatch[4]) ?? startCol;
         line = { startLine, startCol, endLine, endCol };
       }
     }
@@ -151,7 +151,7 @@ export function resolveLink(
   }
 
   const isFileUrl = /^file:\/\//i.test(raw);
-  const lineSuffixScheme = /^[^:/?#]+:\d+(?::\d+|-\d+)?(?:[?#]|$)/;
+  const lineSuffixScheme = /^[^:/?#]+:\d+(?::\d+)?(?:-\d+(?::\d+)?)?(?:[?#]|$)/;
   if (
     !isFileUrl &&
     /^(?:javascript|vbscript|data|blob|command|vscode|vscode-insiders|about):/i.test(

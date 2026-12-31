@@ -38,3 +38,10 @@ test("兼容 GitLab 风格的紧凑行号区间", () => {
   });
   assert.equal(link("a.md#L4-notes").fragment, "L4-notes");
 });
+
+test("支持冒号行列范围精确选中跨行片段", () => {
+  assert.deepEqual(link("main.ts:2:3-7:9").line, {
+    startLine: 2, startCol: 3, endLine: 7, endCol: 9,
+  });
+  assert.equal(parseLineSpec("C:/src/file.ts:8:2-9:5").path, "C:/src/file.ts");
+});
