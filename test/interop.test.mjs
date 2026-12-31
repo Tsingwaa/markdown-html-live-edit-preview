@@ -115,3 +115,8 @@ test("保留 SVG 路径长度和非零填充裁剪规则", () => {
   const page = render('<svg><path stroke-dashoffset="4" pathLength="100" clip-rule="evenodd" d="M0 0H10"/></svg>');
   for (const attr of ["pathlength", "clip-rule"]) assert.ok(page.toLowerCase().includes(attr));
 });
+
+test("SVG 文字支持基线定位和按路径长度调整字距", () => {
+  const page = render('<svg><text textLength="20" lengthAdjust="spacing" baseline-shift="sub" rotate="10">图</text></svg>');
+  for (const attr of ["textLength", "lengthAdjust", "baseline-shift", "rotate"]) assert.ok(page.includes(attr));
+});
