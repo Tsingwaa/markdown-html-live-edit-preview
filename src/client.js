@@ -161,6 +161,7 @@ import { htmlPage, textHit } from "./page.mjs";
     toc.hidden = !next;
     document.body.classList.toggle("toc-open", next && !doc?.isHtml);
     outlineBtn?.classList.toggle("is-active", next);
+    outlineBtn?.setAttribute("aria-expanded", String(next));
     state.tocOpen = next;
     persist();
     if (next && !doc?.isHtml) updateScrollSpy();
@@ -172,6 +173,8 @@ import { htmlPage, textHit } from "./page.mjs";
     for (const a of toc.querySelectorAll(".toc-link")) {
       const hit = a.dataset.tocId === id;
       a.classList.toggle("toc-active", hit);
+      if (hit) a.setAttribute("aria-current", "location");
+      else a.removeAttribute("aria-current");
       if (hit) matched = a;
     }
     if (matched && !toc.hidden && toc.clientHeight > 0) {
@@ -707,6 +710,8 @@ import { htmlPage, textHit } from "./page.mjs";
         );
         htmlOutlineBtn.hidden = true;
         outlineBtn = htmlOutlineBtn;
+        outlineBtn.setAttribute("aria-controls", "toc");
+        outlineBtn.setAttribute("aria-expanded", "false");
         button(
           "A-",
           () => {
@@ -739,6 +744,7 @@ import { htmlPage, textHit } from "./page.mjs";
             if (state.tocOpen) {
               toc.hidden = false;
               htmlOutlineBtn.classList.add("is-active");
+              htmlOutlineBtn.setAttribute("aria-expanded", "true");
             }
           } else if (toc) {
             toc.hidden = true;
@@ -770,6 +776,8 @@ import { htmlPage, textHit } from "./page.mjs";
         tools,
         "btn-ghost btn-outline",
       );
+      outlineBtn.setAttribute("aria-controls", "toc");
+      outlineBtn.setAttribute("aria-expanded", String(!!state.tocOpen));
       if (state.tocOpen) {
         toc.hidden = false;
         outlineBtn.classList.add("is-active");
