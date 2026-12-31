@@ -1,11 +1,14 @@
 import { randomBytes } from "node:crypto";
 import hljs from "highlight.js/lib/common";
+import dockerfile from "highlight.js/lib/languages/dockerfile";
 import MarkdownIt from "markdown-it";
 import markdownItFootnote from "markdown-it-footnote";
 import { parseFragment, serialize } from "parse5";
 import { safeDecode, slugify } from "./core.mjs";
 import { svgAttribute, svgNS, svgTags } from "./html.mjs";
 import { renderMath } from "./math.cjs";
+
+hljs.registerLanguage("dockerfile", dockerfile);
 
 const md = new MarkdownIt({ html: true, linkify: true, typographer: false });
 md.use(markdownItFootnote);

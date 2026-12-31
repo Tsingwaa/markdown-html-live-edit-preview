@@ -140,3 +140,12 @@ test("math and Mermaid fences accept trailing info and Pandoc language classes",
   assert.doesNotMatch(output, /class="error"|language-math|language-mermaid/);
   assert.equal(parts[0], diagram);
 });
+
+test("Dockerfile fenced blocks highlight commands from the bundled grammar", () => {
+  const source = "```dockerfile\nFROM alpine\nRUN echo ready\n```";
+  const { parts, output } = preview(source);
+  assert.deepEqual(parts, [source]);
+  assert.match(output, /class="hljs language-dockerfile"/);
+  assert.match(output, /<span class="hljs-keyword">FROM<\/span>/);
+  assert.match(output, /<span class="hljs-keyword">RUN<\/span>/);
+});
