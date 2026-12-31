@@ -96,7 +96,8 @@ function continueLine(input) {
     if (nextNumber.length > 9) return false;
     marker = nextNumber.padStart(digits.length, "0") + marker.at(-1);
   }
-  const next = "\n" + item[1] + marker + item[3];
+  const task = /^\[[ xX]\]([ \t]+|$)/.exec(item[4]);
+  const next = "\n" + item[1] + marker + item[3] + (task ? "[ ]" + (task[1] || " ") : "");
   write(input, caret, end, next, caret + next.length);
   return true;
 }

@@ -116,3 +116,7 @@ test("increment ordered delimiter retaining zero padding", () => {
   assert.equal(run("009) ok", 7, 7, "Enter", o).value, "009) ok\n010) ");
   assert.equal(run("999999999. z", 12, 12, "Enter", o).handled, false);
 });
+
+test("continue checked task as unchecked", () => {
+  assert.equal(run("- [X] done", 10, 10, "Enter", { ctrlKey: false }).value, "- [X] done\n- [ ] ");
+});
