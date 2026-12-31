@@ -329,6 +329,7 @@ import { htmlPage, textHit } from "./page.mjs";
     title.textContent = "Outline ";
     const count = document.createElement("span");
     count.className = "toc-count";
+    count.setAttribute("aria-live", "polite");
     count.textContent = String(headings.length);
     title.append(count);
     const closeBtn = document.createElement("button");
@@ -341,6 +342,7 @@ import { htmlPage, textHit } from "./page.mjs";
 
     const list = document.createElement("ul");
     list.className = "toc-list";
+    list.id = "toc-results";
     const minLevel = Math.min(...headings.map((h) => h.level || 1));
     for (const h of headings) {
       const li = document.createElement("li");
@@ -366,6 +368,7 @@ import { htmlPage, textHit } from "./page.mjs";
     search.type = "search";
     search.className = "toc-search";
     search.setAttribute("aria-label", "Filter outline headings");
+    search.setAttribute("aria-controls", "toc-results");
     search.placeholder = "Filter headings";
     search.value = searchValue;
     const empty = document.createElement("p");

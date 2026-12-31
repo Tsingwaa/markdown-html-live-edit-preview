@@ -66,3 +66,9 @@ test('size controls have descriptive accessible names',()=>{
  const {d,send,close}=setup(); send();
  assert.deepEqual([...d.querySelectorAll('.btn-size')].map(x=>x.getAttribute('aria-label')),['Decrease preview text size','Increase preview text size']); close();
 });
+
+test('outline filter exposes its results and count to assistive technology',()=>{
+ const {d,send,close}=setup(); send();
+ assert.equal(d.querySelector('.toc-search').getAttribute('aria-controls'),d.querySelector('.toc-list').id);
+ assert.equal(d.querySelector('.toc-count').getAttribute('aria-live'),'polite'); close();
+});
